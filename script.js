@@ -100,11 +100,7 @@ function initGame() {
 
 function initAudio() {
     audio.diceRoll.load();
-    audio.win.load();
-    audio.lose.load();
     audio.diceRoll.volume = 0.5;
-    audio.win.volume = 0.7;
-    audio.lose.volume = 0.5;
 }
 
 function initSymbolCards() {
