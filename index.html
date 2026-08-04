@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Jhandi Burja - Traditional Nepali Game</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <button class="menu-btn" id="menu-btn">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div class="game-title">
+                <span class="title-main">Jhandi Burja</span>
+                <span class="title-sub">Traditional Dice Game</span>
+            </div>
+            <div class="balance-display">
+                <div class="balance-inner">
+                    <i class="fas fa-coins"></i>
+                    <span class="balance-label">Balance</span>
+                    <span class="balance-value" id="balance">1,000</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Result Banner -->
+        <div class="result-banner" id="result-banner">
+            <div class="result-content">
+                <div class="result-text" id="result-text">YOU WIN!</div>
+                <div class="result-amount" id="result-amount">+500</div>
+            </div>
+        </div>
+
+        <main class="game-area">
+            <div class="game-board">
+                <!-- Dice Section -->
+                <section class="dice-section">
+                    <div class="dice-section-header">
+                        <h2><i class="fas fa-dice"></i> Dice Table</h2>
+                        <div class="bet-total-display">
+                            <span class="bet-label">Total Bet:</span>
+                            <span class="bet-value" id="bet-total">0</span>
+                        </div>
+                    </div>
+                    <div class="dice-canvas-container" id="dice-canvas-container">
+                        <canvas id="diceCanvas"></canvas>
+                        <div class="dice-loading" id="dice-loading">
+                            <div class="loading-spinner"></div>
+                            <span>Loading 3D dice...</span>
+                        </div>
+                        <div class="dice-table-felt"></div>
+                    </div>
+                </section>
+
+                <!-- Roll Button -->
+                <button class="roll-btn" id="roll-btn">
+                    <div class="roll-btn-inner">
+                        <i class="fas fa-dice-d20"></i>
+                        <span class="btn-text">PLACE BET</span>
+                    </div>
+                </button>
+
+                <!-- Betting Section -->
+                <section class="betting-section">
+                    <div class="betting-header">
+                        <h2>Place Your Bets</h2>
+                        <div class="bet-amount-controls">
+                            <button class="bet-ctrl-btn" id="decrease-bet">
+                                <i class="fas fa-minus"></i>
+                            </button>
+                            <div class="bet-amount-display">
+                                <span class="bet-amount-value" id="current-bet">10</span>
+                                <span class="bet-amount-currency">per chip</span>
+                            </div>
+                            <button class="bet-ctrl-btn" id="increase-bet">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="symbols-grid">
+                        <div class="symbol-card" data-symbol="1">
+                            <div class="card-inner">
+                                <div class="card-glow"></div>
+                                <div class="card-image">
+                                    <img src="jhandi1.jpg" alt="Jhandi">
+                                </div>
+                                <div class="card-info">
+                                    <div class="symbol-name">Jhandi</div>
+                                    <div class="bet-amount">0</div>
+                                    <div class="chip-count">0</div>
+                                </div>
+                                <div class="bet-badge">BET</div>
+                            </div>
+                        </div>
+                        <div class="symbol-card" data-symbol="2">
+                            <div class="card-inner">
+                                <div class="card-glow"></div>
+                                <div class="card-image">
+                                    <img src="jhandi2.jpg" alt="Burja">
+                                </div>
+                                <div class="card-info">
+                                    <div class="symbol-name">Burja</div>
+                                    <div class="bet-amount">0</div>
+                                    <div class="chip-count">0</div>
+                                </div>
+                                <div class="bet-badge">BET</div>
+                            </div>
+                        </div>
+                        <div class="symbol-card" data-symbol="3">
+                            <div class="card-inner">
+                                <div class="card-glow"></div>
+                                <div class="card-image">
+                                    <img src="jhandi3.jpg" alt="Itta">
+                                </div>
+                                <div class="card-info">
+                                    <div class="symbol-name">Itta</div>
+                                    <div class="bet-amount">0</div>
+                                    <div class="chip-count">0</div>
+                                </div>
+                                <div class="bet-badge">BET</div>
+                            </div>
+                        </div>
+                        <div class="symbol-card" data-symbol="4">
+                            <div class="card-inner">
+                                <div class="card-glow"></div>
+                                <div class="card-image">
+                                    <img src="jhandi4.jpg" alt="Paan">
+                                </div>
+                                <div class="card-info">
+                                    <div class="symbol-name">Paan</div>
+                                    <div class="bet-amount">0</div>
+                                    <div class="chip-count">0</div>
+                                </div>
+                                <div class="bet-badge">BET</div>
+                            </div>
+                        </div>
+                        <div class="symbol-card" data-symbol="5">
+                            <div class="card-inner">
+                                <div class="card-glow"></div>
+                                <div class="card-image">
+                                    <img src="jhandi5.jpg" alt="Chidi">
+                                </div>
+                                <div class="card-info">
+                                    <div class="symbol-name">Chidi</div>
+                                    <div class="bet-amount">0</div>
+                                    <div class="chip-count">0</div>
+                                </div>
+                                <div class="bet-badge">BET</div>
+                            </div>
+                        </div>
+                        <div class="symbol-card" data-symbol="6">
+                            <div class="card-inner">
+                                <div class="card-glow"></div>
+                                <div class="card-image">
+                                    <img src="jhandi6.jpg" alt="Hukum">
+                                </div>
+                                <div class="card-info">
+                                    <div class="symbol-name">Hukum</div>
+                                    <div class="bet-amount">0</div>
+                                    <div class="chip-count">0</div>
+                                </div>
+                                <div class="bet-badge">BET</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Winnings Section -->
+            <section class="winnings-section">
+                <h2><i class="fas fa-trophy"></i> Winnings</h2>
+                <div class="winnings-list" id="winnings-list">
+                    <div class="empty-state">No winnings this round</div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Game Log -->
+        <div class="game-log">
+            <h3><i class="fas fa-scroll"></i> Game Log</h3>
+            <div class="log-entries" id="log-entries">
+                <div class="log-entry">Welcome to Jhandi Burja! Place your bets and roll!</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Audio -->
+    <audio id="diceSound" src="dice-roll.mp3"></audio>
+
+    <!-- Menu Overlay -->
+    <div class="menu-overlay" id="menu-overlay">
+        <div class="menu-content">
+            <button class="close-menu" id="close-menu">&times;</button>
+            <div class="menu-header">
+                <h2>Menu</h2>
+            </div>
+            <ul class="menu-list">
+                <li><a href="#" id="how-to-play"><i class="fas fa-question-circle"></i> How to Play</a></li>
+                <li><a href="#" id="sound-toggle"><i class="fas fa-volume-up"></i> Sound: On</a></li>
+                <li><a href="#" id="vibration-toggle"><i class="fas fa-mobile-alt"></i> Vibration: On</a></li>
+                <li class="danger"><a href="#" id="reset-game"><i class="fas fa-redo-alt"></i> Reset Game</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="three-scene.js"></script>
+    <script src="dice-factory.js"></script>
+    <script src="dice-cup.js"></script>
+    <script src="dice-animation.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
