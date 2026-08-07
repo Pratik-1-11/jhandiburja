@@ -652,7 +652,7 @@ function calculateWinnings() {
 
         if (count >= 2) {
             var isJackpot = count === 6;
-            var multiplier = isJackpot ? 10 : count;
+            var multiplier = count + 1;
             var winAmount = betAmount * multiplier;
 
             totalWon += winAmount;

@@ -23,8 +23,8 @@
       "1. Tap a symbol to place your bet on it",
       "2. You can bet on multiple symbols",
       "3. Press ROLL to shake the cup and reveal the dice",
-      "4. 2+ matching symbols = WIN! (Bet x Count)",
-      "5. JACKPOT: All 6 dice match = Bet x 10!",
+      "4. 2+ matching symbols = WIN! (Bet x Count + 1)",
+      "5. JACKPOT: All 6 dice match = Bet x 7!",
       "",
       "6 dice, 6 symbols, endless excitement!"
     ]
@@ -53,8 +53,8 @@
       "१. दाउ लगाउन चिन्हमा ट्याप गर्नुहोस्",
       "२. धेरै चिन्हमा दाउ लगाउन सकिन्छ",
       "३. डाइस फाल्न ROLL थिच्नुहोस्",
-      "४. २+ मिल्ने चिन्ह = जित! (दाउ x सङ्ख्या)",
-      "५. JACKPOT: ६ वटै डाइस मिले = दाउ x १०!",
+      "४. २+ मिल्ने चिन्ह = जित! (दाउ x सङ्ख्या + १)",
+      "५. JACKPOT: ६ वटै डाइस मिले = दाउ x ७!",
       "",
       "६ डाइस, ६ चिन्ह, अनन्त रोमाञ्च!"
     ]
