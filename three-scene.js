@@ -13,6 +13,12 @@ class SceneManager {
         this.animationId = null;
         this.isInitialized = false;
         this.tableMesh = null;
+        this.tableGroup = null;
+        this.wallMeshes = [];
+        this.cameraRig = null;
+        this.cameraShakeActive = 0;
+        this.fps = { frames: 0, lastSample: 0, autoScaled: false };
+        this.qualityScale = 1;
     }
 
     init() {
@@ -30,10 +36,64 @@ class SceneManager {
     }
 
     setupCamera() {
-        const aspect = this.canvas.clientWidth / this.canvas.clientHeight;
-        this.camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 100);
-        this.camera.position.set(0, 12, 7);
-        this.camera.lookAt(0, 0, 0);
+        this.cameraRig = {
+            target: new THREE.Vector3(0, 0, 0),
+            offset: new THREE.Vector3(0, 12, 7),
+            current: new THREE.Vector3(0, 12, 7),
+            fov: 50
+        };
+        this.camera = new THREE.PerspectiveCamera(this.cameraRig.fov, 1, 0.1, 100);
+        this.applyCameraFraming();
+    }
+
+    /** Frame the table according to container width (smaller screens pull back + widen FOV) */
+    applyCameraFraming() {
+        const container = this.canvas.parentElement;
+        if (!container || !this.cameraRig) return;
+        const width = container.clientWidth;
+        if (width < 600) {
+            this.cameraRig.offset.set(0, 14, 8);
+            this.cameraRig.fov = 55;
+        } else if (width < 1024) {
+            this.cameraRig.offset.set(0, 13, 7.5);
+            this.cameraRig.fov = 52;
+        } else {
+            this.cameraRig.offset.set(0, 12, 7);
+            this.cameraRig.fov = 50;
+        }
+        this.cameraRig.current.copy(this.cameraRig.offset);
+        this.camera.position.copy(this.cameraRig.current);
+        this.camera.lookAt(this.cameraRig.target);
+        this.camera.updateProjectionMatrix();
+        this.cameraShakeActive = 0;
+    }
+
+    /** Smoothly chase the rig target (used when the table is animated) */
+    updateCameraRig(dt) {
+        if (!this.cameraRig) return;
+        const lerp = Math.min(1, dt * 6);
+        this.cameraRig.current.lerp(this.cameraRig.offset, lerp);
+
+        // Impact shake: decaying jitter around the rig pose (~0.35s tail)
+        if (this.cameraShakeActive > 0.001) {
+            const amp = this.cameraShakeActive;
+            this.camera.position.set(
+                this.cameraRig.current.x + (Math.random() - 0.5) * 0.5 * amp,
+                this.cameraRig.current.y + (Math.random() - 0.5) * 0.5 * amp,
+                this.cameraRig.current.z + (Math.random() - 0.5) * 0.3 * amp
+            );
+            this.cameraShakeActive *= Math.exp(-9 * dt);
+        } else {
+            this.cameraShakeActive = 0;
+            this.camera.position.copy(this.cameraRig.current);
+        }
+        this.camera.lookAt(this.cameraRig.target);
+    }
+
+    /** Add a decaying camera shake (0..1 intensity) for impact moments */
+    addCameraShake(amount) {
+        if (!this.cameraRig) return;
+        this.cameraShakeActive = Math.max(this.cameraShakeActive, Math.min(1, amount));
     }
 
     setupRenderer() {
@@ -79,6 +139,7 @@ class SceneManager {
     }
 
     createTable() {
+        this.tableGroup = new THREE.Group();
         const tableWidth = 13;
         const tableDepth = 10;
 
@@ -88,13 +149,13 @@ class SceneManager {
         const ctx = canvas.getContext('2d');
 
         const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 360);
-        gradient.addColorStop(0, '#3d2b1f');
-        gradient.addColorStop(0.5, '#2c1a12');
-        gradient.addColorStop(1, '#1a0f08');
+        gradient.addColorStop(0, '#f5f0e6');
+        gradient.addColorStop(0.5, '#e3d9c8');
+        gradient.addColorStop(1, '#cbbfa8');
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, 512, 512);
 
-        ctx.strokeStyle = 'rgba(139, 90, 43, 0.3)';
+        ctx.strokeStyle = 'rgba(120, 100, 80, 0.12)';
         ctx.lineWidth = 1;
         for (let i = 0; i < 512; i += 4) {
             ctx.beginPath();
@@ -103,7 +164,7 @@ class SceneManager {
             ctx.stroke();
         }
 
-        ctx.strokeStyle = 'rgba(160, 110, 60, 0.15)';
+        ctx.strokeStyle = 'rgba(150, 130, 110, 0.25)';
         ctx.lineWidth = 2;
         ctx.strokeRect(30, 30, 452, 452);
         ctx.strokeRect(20, 20, 472, 472);
@@ -118,34 +179,60 @@ class SceneManager {
             map: tableTexture,
             roughness: 0.8,
             metalness: 0.1,
-            color: 0x5c3a21
+            color: 0xe8e0d2
         });
 
         this.tableMesh = new THREE.Mesh(tableGeometry, tableMaterial);
         this.tableMesh.rotation.x = -Math.PI / 2;
         this.tableMesh.position.y = 0;
         this.tableMesh.receiveShadow = true;
-        this.scene.add(this.tableMesh);
+        this.tableGroup.add(this.tableMesh);
 
         const borderGeometry = new THREE.BoxGeometry(tableWidth + 0.3, 0.15, tableDepth + 0.3);
         const borderMaterial = new THREE.MeshStandardMaterial({
-            color: 0x2c1a12,
+            color: 0xd8cfbe,
             roughness: 0.6,
             metalness: 0.2
         });
         const border = new THREE.Mesh(borderGeometry, borderMaterial);
         border.position.y = -0.075;
         border.receiveShadow = true;
-        this.scene.add(border);
+        this.tableGroup.add(border);
 
         this.createTableEdge(tableWidth, tableDepth);
+        this.createPhysicsWalls();
+        this.scene.add(this.tableGroup);
+    }
+
+    /** Low-LOD walls so dice bounce against the same bounds as the physics world */
+    createPhysicsWalls() {
+        const material = new THREE.MeshStandardMaterial({
+            color: 0xcfc9bf,
+            roughness: 0.8,
+            transparent: true,
+            opacity: 0.25
+        });
+        const defs = [
+            { w: 13.3, d: 0.15, x: 0, z: 5.15 },
+            { w: 13.3, d: 0.15, x: 0, z: -5.15 },
+            { w: 0.15, d: 10, x: 6.575, z: 0 },
+            { w: 0.15, d: 10, x: -6.575, z: 0 }
+        ];
+        defs.forEach(def => {
+            const geo = new THREE.BoxGeometry(def.w, 0.25, def.d);
+            const mesh = new THREE.Mesh(geo, material);
+            mesh.position.set(def.x, 0.125, def.z);
+            mesh.userData.physicsWall = true;
+            this.tableGroup.add(mesh);
+            this.wallMeshes.push(mesh);
+        });
     }
 
     createTableEdge(width, depth) {
         const edgeHeight = 0.2;
         const edgeThickness = 0.15;
         const edgeMaterial = new THREE.MeshStandardMaterial({
-            color: 0x3d2b1f,
+            color: 0xd8cfbe,
             roughness: 0.5,
             metalness: 0.3
         });
@@ -163,7 +250,11 @@ class SceneManager {
             mesh.position.set(x, edgeHeight / 2, z);
             mesh.castShadow = true;
             mesh.receiveShadow = true;
-            this.scene.add(mesh);
+            if (this.tableGroup) {
+                this.tableGroup.add(mesh);
+            } else {
+                this.scene.add(mesh);
+            }
         });
     }
 
@@ -176,30 +267,41 @@ class SceneManager {
             const height = container.clientHeight;
 
             this.camera.aspect = width / height;
-
-            if (width < 600) {
-                this.camera.position.set(0, 14, 8);
-                this.camera.fov = 55;
-            } else if (width < 1024) {
-                this.camera.position.set(0, 13, 7.5);
-                this.camera.fov = 52;
-            } else {
-                this.camera.position.set(0, 12, 7);
-                this.camera.fov = 50;
-            }
-
-            this.camera.lookAt(0, 0, 0);
-            this.camera.updateProjectionMatrix();
-            this.renderer.setSize(width, height);
+            this.applyCameraFraming();
+            this.renderer.setSize(width, height, false);
         };
 
         window.addEventListener('resize', handleResize);
         handleResize();
     }
 
+    /** Track real render FPS and progressively drop pixel ratio / shadows if it tanks */
+    monitorPerformance() {
+        const now = performance.now();
+        this.fps.frames++;
+        const elapsed = now - this.fps.lastSample;
+        if (elapsed >= 1000) {
+            const fps = (this.fps.frames * 1000) / elapsed;
+            this.fps.frames = 0;
+            this.fps.lastSample = now;
+
+            if (fps < 26 && !this.fps.autoScaled) {
+                this.fps.autoScaled = true;
+                this.qualityScale = 0.75;
+                if (this.renderer) {
+                    this.renderer.setPixelRatio(1);
+                    this.renderer.shadowMap.enabled = false;
+                }
+            }
+        }
+    }
+
     animate() {
         this.animationId = requestAnimationFrame(() => this.animate());
         if (this.renderer && this.scene && this.camera) {
+            const dt = this.clock.getDelta();
+            this.updateCameraRig(dt);
+            this.monitorPerformance();
             this.renderer.render(this.scene, this.camera);
         }
     }

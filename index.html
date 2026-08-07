@@ -4,11 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Jhandi Burja - Traditional Nepali Game</title>
+    <meta name="description" content="Play Jhandi Burja, the traditional Nepali dice game. Place bets on Jhandi, Burja, Itta, Paan, Chidi and Hukum - no real money.">
+    <meta name="theme-color" content="#0D0D0D">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="style.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="vendor/three.min.js"></script>
 </head>
 <body>
     <div class="app-container">
@@ -16,6 +19,9 @@
         <div class="top-bar">
             <button class="menu-btn" id="menu-btn">
                 <i class="fas fa-bars"></i>
+            </button>
+            <button class="lang-btn" id="lang-btn" title="Language / भाषा">
+                <span class="lang-label" id="lang-label">EN</span>
             </button>
             <div class="game-title">
                 <span class="title-main">Jhandi Burja</span>
@@ -57,6 +63,13 @@
                         </div>
                         <div class="dice-table-felt"></div>
                     </div>
+                    <div class="shake-control">
+                        <button class="shake-btn" id="shake-btn">
+                            <i class="fas fa-hand-sparkles"></i>
+                            <span class="btn-text">SHAKE</span>
+                        </button>
+                        <span class="shake-hint" id="shake-hint">Hold &amp; drag the table to shake</span>
+                    </div>
                 </section>
 
                 <!-- Roll Button -->
@@ -67,6 +80,18 @@
                     </div>
                 </button>
 
+                <!-- Quick Actions -->
+                <div class="quick-actions">
+                    <button class="quick-btn" id="rebet-btn">
+                        <i class="fas fa-redo-alt"></i>
+                        <span class="btn-text">REBET</span>
+                    </button>
+                    <button class="quick-btn" id="clear-btn">
+                        <i class="fas fa-times-circle"></i>
+                        <span class="btn-text">CLEAR</span>
+                    </button>
+                </div>
+
                 <!-- Betting Section -->
                 <section class="betting-section">
                     <div class="betting-header">
@@ -76,7 +101,7 @@
                                 <i class="fas fa-minus"></i>
                             </button>
                             <div class="bet-amount-display">
-                                <span class="bet-amount-value" id="current-bet">10</span>
+                                <input class="bet-amount-value" id="current-bet" type="number" min="10" max="1000" step="1" value="10" inputmode="numeric" aria-label="Chip value" />
                                 <span class="bet-amount-currency">per chip</span>
                             </div>
                             <button class="bet-ctrl-btn" id="increase-bet">
@@ -204,6 +229,9 @@
             </div>
             <ul class="menu-list">
                 <li><a href="#" id="how-to-play"><i class="fas fa-question-circle"></i> How to Play</a></li>
+                <li><a href="#" id="menu-history"><i class="fas fa-history"></i> History</a></li>
+                <li><a href="#" id="menu-language"><i class="fas fa-language"></i> Language: <span id="menu-lang-label">English</span></a></li>
+                <li><a href="#" id="menu-share"><i class="fas fa-share-alt"></i> Share Game</a></li>
                 <li><a href="#" id="sound-toggle"><i class="fas fa-volume-up"></i> Sound: On</a></li>
                 <li><a href="#" id="vibration-toggle"><i class="fas fa-mobile-alt"></i> Vibration: On</a></li>
                 <li class="danger"><a href="#" id="reset-game"><i class="fas fa-redo-alt"></i> Reset Game</a></li>
@@ -211,10 +239,80 @@
         </div>
     </div>
 
+    <!-- Rules Modal -->
+    <div class="modal-overlay" id="rules-modal">
+        <div class="modal-content">
+            <button class="close-modal" id="close-rules">&times;</button>
+            <h2>How to Play</h2>
+            <div class="modal-body">
+                <div id="rules-body-en">
+                    <p><strong>Jhandi Burja</strong> is a traditional Nepali dice game played with three dice.</p>
+                    <p>Each die has six symbols:</p>
+                    <ul>
+                        <li><strong>Jhandi</strong> (flag)</li>
+                        <li><strong>Burja</strong> (burja flower)</li>
+                        <li><strong>Itta</strong> (brick)</li>
+                        <li><strong>Paan</strong> (betel leaf)</li>
+                        <li><strong>Chidi</strong> (sparrow)</li>
+                        <li><strong>Hukum</strong> (crown)</li>
+                    </ul>
+                    <p><strong>How to play:</strong></p>
+                    <ul>
+                        <li>Tap a card to place a bet of your chip value (use + / - to change it).</li>
+                        <li>Tap <strong>&ldquo;Place Bet&rdquo;</strong> or hold &amp; drag the table to shake and roll the dice.</li>
+                        <li>If two or three dice show your symbol, you win: 2 same &rarr; 2&times; payout, 3 same &rarr; 5&times; payout.</li>
+                    </ul>
+                    <p class="modal-note">Virtual chips only - no real money is involved. Balance resets when it runs out.</p>
+                </div>
+                <div id="rules-body-ne" style="display:none">
+                    <p><strong>जाँड हाने</strong> तीन पासाहरूले खेलिने परम्परागत नेपाली खेल हो।</p>
+                    <p>प्रत्येक पासामा छ वटा चिन्हहरू छन्:</p>
+                    <ul>
+                        <li><strong>जाँडे</strong></li>
+                        <li><strong>बर्जा</strong></li>
+                        <li><strong>इट्टा</strong></li>
+                        <li><strong>पान</strong></li>
+                        <li><strong>चिड़ी</strong></li>
+                        <li><strong>हुकुम</strong></li>
+                    </ul>
+                    <p><strong>कसरी खेल्ने:</strong></p>
+                    <ul>
+                        <li>दाँव लगाउनका लागि कार्डमा ट्याप गर्नुहोस् (रकम + / − ले बदल्नुहोस्)।</li>
+                        <li><strong>&ldquo;दाँव राख&rdquo;</strong> थिच्नुहोस् वा टेबल समातेर हल्लाउनुहोस्।</li>
+                        <li>तपाईंको चिन्ह २ वा ३ पासामा आए, तपाईं जित्नुहुन्छ: २ समान &times २, ३ समान &times ५।</li>
+                    </ul>
+                    <p class="modal-note">भर्चुअल चिपहरू मात्र - कुनै वास्तविक पैसा समावेश छैन।</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Modal -->
+    <div class="modal-overlay" id="history-modal">
+        <div class="modal-content">
+            <button class="close-modal" id="close-history">&times;</button>
+            <h2>History</h2>
+            <div class="modal-body">
+                <div class="history-empty" id="history-empty">No rounds yet. Play a round to record results!</div>
+                <div class="history-list" id="history-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="vendor/cannon-es.global.js"></script>
     <script src="three-scene.js"></script>
     <script src="dice-factory.js"></script>
     <script src="dice-cup.js"></script>
     <script src="dice-animation.js"></script>
+    <script src="dice-physics.js"></script>
+    <script src="shake-controller.js"></script>
     <script src="script.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(function(err) {
+                console.warn('Service worker registration failed:', err);
+            });
+        }
+    </script>
 </body>
 </html>

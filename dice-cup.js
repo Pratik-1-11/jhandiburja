@@ -7,8 +7,9 @@ class DiceCup {
     constructor(scene) {
         this.scene = scene;
         this.cupMesh = null;
-        this.shadowMesh = null;
+        this.topCapMesh = null;
         this.cupGroup = null;
+        this.boardGroup = null;
         this.covering = false;
     }
 
@@ -78,6 +79,10 @@ class DiceCup {
         capMesh.rotation.x = -Math.PI / 2;
         capMesh.position.y = height + 0.15;
         this.cupMesh.add(capMesh);
+        this.topCapMesh = capMesh;
+
+        // Make the cap discoverable by DicePhysics.spill() which hides it on release
+        this.cupGroup.userData.topCapMesh = capMesh;
 
         // Decorative rim ring
         const rimGeometry = new THREE.TorusGeometry(topRadius + 0.07, 0.12, 12, 48);
@@ -91,20 +96,46 @@ class DiceCup {
         rimMesh.rotation.x = Math.PI / 2;
         this.cupMesh.add(rimMesh);
 
-        // Shadow disc on ground
-        const shadowGeometry = new THREE.CircleGeometry(5.5, 48);
-        const shadowMaterial = new THREE.MeshBasicMaterial({
-            color: 0x000000,
-            transparent: true,
-            opacity: 0.35,
-            depthWrite: false
-        });
-        this.shadowMesh = new THREE.Mesh(shadowGeometry, shadowMaterial);
-        this.shadowMesh.rotation.x = -Math.PI / 2;
-        this.shadowMesh.position.y = 0.02;
-
         this.cupGroup.add(this.cupMesh);
-        this.cupGroup.add(this.shadowMesh);
+
+        // Square plywood board the dice land on. Separate group on purpose:
+        // it must stay visible after the cup is lifted away in the reveal.
+        this.boardGroup = new THREE.Group();
+
+        const boardSize = 12.6;
+        const boardHalf = boardSize / 2;
+        const boardThickness = 0.1;
+
+        const boardMat = new THREE.MeshStandardMaterial({
+            color: 0xC8A15A,
+            roughness: 0.75,
+            metalness: 0.05,
+            side: THREE.DoubleSide
+        });
+        const boardMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(boardSize, boardThickness, boardSize),
+            boardMat
+        );
+        boardMesh.castShadow = false;
+        boardMesh.receiveShadow = true;
+        // Top face near y=0 (matches the physics board top), raised just off the felt
+        boardMesh.position.y = 0.03;
+        this.boardGroup.add(boardMesh);
+
+        // Thin darker rim so it reads as a wooden board edge
+        const rimMat = new THREE.MeshStandardMaterial({
+            color: 0x8B6B3D,
+            roughness: 0.8,
+            metalness: 0
+        });
+        const boardRimMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(boardSize + 0.14, 0.04, boardSize + 0.14),
+            rimMat
+        );
+        boardRimMesh.position.y = 0;
+        this.boardGroup.add(boardRimMesh);
+
+        this.scene.add(this.boardGroup);
 
         // Position cup centered over dice area (y=0 means cup sits on ground, centered over dice)
         this.cupGroup.position.set(0, 0, 0);
@@ -115,9 +146,30 @@ class DiceCup {
     /** Cup sits down covering the dice */
     coverDice() {
         this.covering = true;
+        this.cupGroup.visible = true;
         this.cupGroup.position.set(0, 0, 0);
         this.cupMesh.visible = true;
-        this.shadowMesh.visible = true;
+        if (this.topCapMesh) this.topCapMesh.visible = true;
+    }
+
+    /** Show/hide the sealed top cap (physics hides it when it spills the dice) */
+    setTopVisible(visible) {
+        if (this.topCapMesh) this.topCapMesh.visible = visible;
+    }
+
+    /** Drive the cup transform straight from a physics body (position minus 2.1 = rest) */
+    applyPhysicsPose(body) {
+        if (!body) return;
+        this.cupGroup.position.set(body.position.x, body.position.y - 2.1, body.position.z);
+        this.cupGroup.quaternion.copy(body.quaternion);
+    }
+
+    /** Pose the cup to mimic the physics shake (phase 0..1, intensity 0..1) */
+    setShakePose(phase, intensity) {
+        const lift = Math.sin(Math.min(phase, 1) * Math.PI);
+        this.cupGroup.position.y = lift * 1.6 * intensity;
+        this.cupGroup.position.x = Math.cos(phase * Math.PI * 6) * 0.2 * intensity;
+        this.cupGroup.rotation.z = Math.sin(phase * Math.PI * 5) * 0.05 * intensity;
     }
 
     /** Lift cup up (with optional callback) */
@@ -133,13 +185,11 @@ class DiceCup {
             const eased = 1 - Math.pow(1 - progress, 3);
 
             this.cupGroup.position.y = startY + (endY - startY) * eased;
-            this.shadowMesh.material.opacity = 0.35 * (1 - eased);
 
             if (progress < 1) {
                 requestAnimationFrame(animate);
             } else {
                 this.cupMesh.visible = false;
-                this.shadowMesh.visible = false;
                 this.cupGroup.position.y = 0;
                 if (onComplete) onComplete();
             }
@@ -184,6 +234,5 @@ class DiceCup {
 
     hide() {
         this.cupMesh.visible = false;
-        this.shadowMesh.visible = false;
     }
 }

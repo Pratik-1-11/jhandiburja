@@ -7,6 +7,12 @@ class DiceAnimationEngine {
     constructor() {
         this.animating = false;
         this.prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.physics = null;
+    }
+
+    /** Optional cannon-es physics engine to use for the roll */
+    attachPhysics(physics) {
+        this.physics = physics;
     }
 
     isAnimating() {
@@ -26,6 +32,41 @@ class DiceAnimationEngine {
         this.animating = true;
 
         const reduced = this.prefersReducedMotion;
+
+        // Physical path: use real cannon-es tumble when available
+        if (this.physics && this.physics.enabled) {
+            try {
+                // Cycle 1: hide dice, cover with cup
+                for (let i = 0; i < meshes.length; i++) meshes[i].visible = false;
+                this.physics.reset();
+                cup.coverDice();
+                await this.sleep(150);
+
+                // Cycle 2: shake — cup rattles the dice inside
+                await this.physics.shake(reduced ? 600 : 1200);
+
+                // Cycle 3: reveal + spill — cup lifts away, dice tumble onto the felt
+                for (let i = 0; i < meshes.length; i++) meshes[i].visible = true;
+                if (onReveal) onReveal();
+                await this.physics.spill();
+
+                // Cycle 4: wait until dice settle. The faces the dice
+                // ACTUALLY landed on are the results — read them back from
+                // physics instead of forcing the pre-drawn ones, so what the
+                // user sees always matches the payout.
+                await this.physics.waitForSettle();
+                var settled = this.physics.getSettledResults();
+                if (settled) results = settled;
+                await this.physics.snapToResults(results);
+
+                this.animating = false;
+                return results;
+            } catch (err) {
+                // Physics failed mid-roll: fall back to the scripted animation
+                if (this.physics) this.physics.stop();
+            }
+        }
+
         const diceSize = 1.5;
         const spacing = diceSize * 1.3;
         const endY = diceSize / 2 + 0.1;

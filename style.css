@@ -364,6 +364,78 @@ body {
 }
 
 /* =========================================
+   SHAKE CONTROL
+   ========================================= */
+.shake-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.shake-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 26px;
+  border: 1px solid var(--dark-border);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2A2A2A 0%, #1A1A1A 100%);
+  color: var(--accent);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06);
+}
+
+.shake-btn i {
+  font-size: 1.15rem;
+  color: var(--primary);
+  transition: transform 0.2s ease;
+}
+
+.shake-btn .btn-text {
+  font-size: 0.95rem;
+  color: var(--accent);
+  text-shadow: none;
+}
+
+.shake-btn:active {
+  transform: scale(0.96);
+}
+
+.shake-btn.shake-active {
+  border-color: var(--primary);
+  background: linear-gradient(135deg, #3A2F0A 0%, #2A2006 100%);
+  box-shadow: 0 0 18px var(--primary-glow), inset 0 1px 0 rgba(255,255,255,0.08);
+}
+
+.shake-btn.shake-active i {
+  transform: rotate(-15deg);
+  animation: shakePulse 0.25s ease-in-out infinite alternate;
+}
+
+.shake-hint {
+  font-size: 0.75rem;
+  color: var(--accent-dim);
+  text-align: center;
+  opacity: 0.9;
+  transition: opacity 0.3s ease;
+}
+
+.shake-hint.hidden {
+  display: none;
+}
+
+@keyframes shakePulse {
+  from { transform: rotate(-15deg) scale(1); }
+  to   { transform: rotate(15deg) scale(1.15); }
+}
+
+/* =========================================
    ROLL BUTTON
    ========================================= */
 .roll-btn {
@@ -432,6 +504,72 @@ body {
 .roll-btn:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: 0 2px 10px rgba(212,175,55,0.3);
+}
+
+/* =========================================
+   QUICK ACTIONS (REBET / CLEAR)
+   ========================================= */
+.quick-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  width: 100%;
+}
+
+.quick-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--dark-card);
+  color: var(--text);
+  border: 2px solid var(--dark-border);
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quick-btn i {
+  font-size: 0.9rem;
+  color: var(--primary);
+}
+
+.quick-btn .btn-text {
+  font-size: 0.85rem;
+  letter-spacing: 1px;
+  color: var(--white);
+}
+
+.quick-btn:not(:disabled):active {
+  transform: scale(0.96);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.quick-btn:not(:disabled):active .btn-text,
+.quick-btn:not(:disabled):active i {
+  color: var(--dark);
+}
+
+.quick-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@keyframes shakeNudge {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.roll-btn.shake-nudge {
+  animation: shakeNudge 0.55s ease;
 }
 
 /* =========================================
@@ -508,6 +646,25 @@ body {
   font-weight: 800;
   color: var(--primary);
   font-variant-numeric: tabular-nums;
+}
+
+input.bet-amount-value {
+  width: 76px;
+  background: transparent;
+  border: none;
+  text-align: center;
+  color: var(--primary);
+  font-family: inherit;
+  appearance: textfield;
+  -moz-appearance: textfield;
+  padding: 0;
+  outline: none;
+}
+
+input.bet-amount-value::-webkit-outer-spin-button,
+input.bet-amount-value::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .bet-amount-currency {
@@ -896,6 +1053,150 @@ body {
 }
 
 /* =========================================
+   MODAL OVERLAY (Rules / History)
+   ========================================= */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 1001;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.modal-overlay.active {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.modal-content {
+  background: var(--dark-card);
+  border: 1px solid var(--dark-border);
+  border-radius: var(--radius);
+  padding: 28px 24px;
+  width: 92%;
+  max-width: 440px;
+  position: relative;
+  max-height: 85vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+  transform: translateY(20px) scale(0.95);
+  transition: transform 0.3s ease;
+}
+
+.modal-overlay.active .modal-content {
+  transform: translateY(0) scale(1);
+}
+
+.close-modal {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 1.8rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: 4px;
+  transition: color 0.2s ease;
+  z-index: 2;
+}
+
+.close-modal:hover {
+  color: var(--text);
+}
+
+.modal-content h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--primary);
+  text-align: center;
+  margin-bottom: 18px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.modal-body {
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.modal-body p {
+  margin-bottom: 10px;
+}
+
+.modal-body ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.modal-body li {
+  margin-bottom: 6px;
+}
+
+.modal-note {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  font-style: italic;
+  margin-top: 12px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--dark-surface);
+  border: 1px solid var(--dark-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.85rem;
+}
+
+.history-item .history-symbol {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.history-item.won .history-symbol {
+  color: var(--success);
+}
+
+.history-item.won .history-won {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.history-item.lost .history-won {
+  color: var(--text-dim);
+}
+
+.history-time {
+  color: var(--text-dim);
+  font-size: 0.7rem;
+}
+
+.history-empty {
+  color: var(--text-dim);
+  text-align: center;
+  padding: 20px 0;
+  font-size: 0.9rem;
+}
+
+/* =========================================
    RESPONSIVE
    ========================================= */
 
@@ -1025,4 +1326,26 @@ body {
    ========================================= */
 .hidden {
   display: none !important;
+}
+
+/* =========================================
+   REDUCED MOTION
+   ========================================= */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .shake-btn.shake-active,
+  .shake-btn.shake-active i {
+    animation: none;
+  }
+
+  .dice-section.rolling {
+    animation: none;
+  }
 }

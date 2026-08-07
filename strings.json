@@ -1,0 +1,62 @@
+{
+  "en": {
+    "langBtn": "EN",
+    "langMenu": "English",
+    "shake": "SHAKE",
+    "shakeHint": "Hold & drag the table to shake",
+    "rolling": "ROLLING...",
+    "roll": "ROLL DICE",
+    "placeBet": "PLACE BET",
+    "rebet": "REBET",
+    "clear": "CLEAR",
+    "rebetDone": "Previous bets reapplied.",
+    "clearDone": "All bets cleared.",
+    "noBetToShake": "Place a bet first, then shake!",
+    "readyNext": "Ready for the next round. Place your bets!",
+    "soundOn": "Sound: On",
+    "soundOff": "Sound: Off",
+    "vibrationOn": "Vibration: On",
+    "vibrationOff": "Vibration: Off",
+    "vibrationNA": "Vibration: N/A",
+    "howTo": "HOW TO PLAY JHANDI BURJA",
+    "howToLines": [
+      "1. Tap a symbol to place your bet on it",
+      "2. You can bet on multiple symbols",
+      "3. Press ROLL to shake the cup and reveal the dice",
+      "4. 2+ matching symbols = WIN! (Bet x Count)",
+      "5. JACKPOT: All 6 dice match = Bet x 10!",
+      "",
+      "6 dice, 6 symbols, endless excitement!"
+    ]
+  },
+  "ne": {
+    "langBtn": "ने",
+    "langMenu": "नेपाली",
+    "shake": "हल्लाउनुहोस्",
+    "shakeHint": "टेबल थिचेर तान्नुहोस्",
+    "rolling": "फाल्दै...",
+    "roll": "डाइस फाल्नुहोस्",
+    "placeBet": "दाउ लगाउनुहोस्",
+    "rebet": "पुनः दाउ",
+    "clear": "मेट्नुहोस्",
+    "rebetDone": "अघिल्लो दाउ पुनः लगाइयो।",
+    "clearDone": "सबै दाउ हटाइयो।",
+    "noBetToShake": "पहिले दाउ लगाउनुहोस्, अनि हल्लाउनुहोस्!",
+    "readyNext": "अर्को राउन्डको लागि तयार। दाउ लगाउनुहोस्!",
+    "soundOn": "आवाज: चालू",
+    "soundOff": "आवाज: बन्द",
+    "vibrationOn": "कम्पन: चालू",
+    "vibrationOff": "कम्पन: बन्द",
+    "vibrationNA": "कम्पन: छैन",
+    "howTo": "जान्डी बुर्जा कसरी खेल्ने",
+    "howToLines": [
+      "१. दाउ लगाउन चिन्हमा ट्याप गर्नुहोस्",
+      "२. धेरै चिन्हमा दाउ लगाउन सकिन्छ",
+      "३. डाइस फाल्न ROLL थिच्नुहोस्",
+      "४. २+ मिल्ने चिन्ह = जित! (दाउ x सङ्ख्या)",
+      "५. JACKPOT: ६ वटै डाइस मिले = दाउ x १०!",
+      "",
+      "६ डाइस, ६ चिन्ह, अनन्त रोमाञ्च!"
+    ]
+  }
+}
