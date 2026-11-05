@@ -335,6 +335,7 @@ body {
 
 .dice-loading.hidden {
   opacity: 0;
+  display: none !important;
   pointer-events: none;
 }
 

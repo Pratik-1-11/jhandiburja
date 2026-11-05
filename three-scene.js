@@ -1,6 +1,6 @@
 /**
  * Three.js Scene Manager for Jhandi Burja 3D Dice
- * Handles 3D rendering, camera rig, calibrated lighting, shadows, and render loop
+ * Handles 3D rendering, camera rig, high-visibility lighting, shadows, and render loop
  */
 
 class SceneManager {
@@ -23,7 +23,8 @@ class SceneManager {
 
     init() {
         this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color(0x0e111a);
+        // Rich deep casino blue background with depth
+        this.scene.background = new THREE.Color(0x121726);
 
         this.setupCamera();
         this.setupRenderer();
@@ -38,8 +39,8 @@ class SceneManager {
     setupCamera() {
         this.cameraRig = {
             target: new THREE.Vector3(0, 0, 0),
-            offset: new THREE.Vector3(0, 12.0, 7.0),
-            current: new THREE.Vector3(0, 12.0, 7.0),
+            offset: new THREE.Vector3(0, 12.0, 7.2),
+            current: new THREE.Vector3(0, 12.0, 7.2),
             fov: 48
         };
         this.camera = new THREE.PerspectiveCamera(this.cameraRig.fov, 16 / 10, 0.1, 100);
@@ -59,15 +60,15 @@ class SceneManager {
 
         if (aspect < 1.15) {
             // Mobile portrait: pull back and raise angle for complete visibility
-            this.cameraRig.offset.set(0, 15.5, 9.2);
+            this.cameraRig.offset.set(0, 15.0, 9.0);
             this.cameraRig.fov = 54;
-        } else if (aspect < 1.5) {
+        } else if (aspect < 1.45) {
             // Tablet / intermediate
-            this.cameraRig.offset.set(0, 13.5, 8.0);
+            this.cameraRig.offset.set(0, 13.2, 7.8);
             this.cameraRig.fov = 50;
         } else {
             // Desktop landscape
-            this.cameraRig.offset.set(0, 12.0, 7.0);
+            this.cameraRig.offset.set(0, 11.8, 6.8);
             this.cameraRig.fov = 48;
         }
 
@@ -85,7 +86,7 @@ class SceneManager {
         const lerpFactor = Math.min(1, dt * 6);
         this.cameraRig.current.lerp(this.cameraRig.offset, lerpFactor);
 
-        // Impact shake: decaying jitter around the rig pose
+        // Decaying impact shake
         if (this.cameraShakeActive > 0.001) {
             const amp = this.cameraShakeActive;
             this.camera.position.set(
@@ -101,7 +102,6 @@ class SceneManager {
         this.camera.lookAt(this.cameraRig.target);
     }
 
-    /** Add a decaying camera shake (0..1 intensity) for impact moments */
     addCameraShake(amount) {
         if (!this.cameraRig) return;
         this.cameraShakeActive = Math.max(this.cameraShakeActive, Math.min(1, amount));
@@ -122,18 +122,18 @@ class SceneManager {
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.renderer.outputEncoding = THREE.sRGBEncoding;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        // Calibrated exposure for vibrant, high-fidelity lighting (was 0.1 which made it pitch black)
-        this.renderer.toneMappingExposure = 1.05;
+        // High, vibrant exposure for bright, crystal-clear visibility
+        this.renderer.toneMappingExposure = 1.45;
     }
 
     setupLighting() {
-        // Soft ambient illumination
-        const ambientLight = new THREE.AmbientLight(0xf2f5fa, 0.55);
+        // Bright, clean ambient light so dice faces and cup interior are fully visible
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
         this.scene.add(ambientLight);
 
-        // Warm directional key light with crisp contact shadows
-        const mainLight = new THREE.DirectionalLight(0xfffaed, 1.25);
-        mainLight.position.set(5.5, 12, 5.5);
+        // Warm brilliant directional sunlight for crisp highlights and contact shadows
+        const mainLight = new THREE.DirectionalLight(0xfffaee, 1.8);
+        mainLight.position.set(6, 14, 6);
         mainLight.castShadow = true;
         mainLight.shadow.mapSize.width = 2048;
         mainLight.shadow.mapSize.height = 2048;
@@ -146,14 +146,14 @@ class SceneManager {
         mainLight.shadow.bias = -0.00015;
         this.scene.add(mainLight);
 
-        // Cool fill light to soften shadows
-        const fillLight = new THREE.DirectionalLight(0x8fa8d0, 0.35);
-        fillLight.position.set(-6, 8, -5);
+        // Soft sky-blue fill light to soften dark shadows
+        const fillLight = new THREE.DirectionalLight(0xb2ccf2, 0.65);
+        fillLight.position.set(-6, 10, -5);
         this.scene.add(fillLight);
 
-        // Overhead warm accent light focused on dice action area
-        const topLight = new THREE.PointLight(0xffeedd, 0.45, 20);
-        topLight.position.set(0, 7.5, 0);
+        // Brilliant overhead warm point light centered over the dice area
+        const topLight = new THREE.PointLight(0xfff2dc, 0.95, 25);
+        topLight.position.set(0, 8.5, 0);
         this.scene.add(topLight);
     }
 
@@ -162,22 +162,22 @@ class SceneManager {
         const tableWidth = 13.5;
         const tableDepth = 11.0;
 
-        // Procedural fine casino felt texture
+        // Rich, vibrant casino emerald felt texture
         const canvas = document.createElement('canvas');
         canvas.width = 512;
         canvas.height = 512;
         const ctx = canvas.getContext('2d');
 
-        // Casino green radial gradient
-        const gradient = ctx.createRadialGradient(256, 256, 10, 256, 256, 360);
-        gradient.addColorStop(0, '#1c5d25');
-        gradient.addColorStop(0.6, '#13471b');
-        gradient.addColorStop(1, '#0c2e11');
+        // Bright emerald green radial gradient
+        const gradient = ctx.createRadialGradient(256, 256, 15, 256, 256, 360);
+        gradient.addColorStop(0, '#2e9445');
+        gradient.addColorStop(0.5, '#217b36');
+        gradient.addColorStop(1, '#155724');
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, 512, 512);
 
-        // Micro weave fibers
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+        // Micro weave texture
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
         ctx.lineWidth = 1;
         for (let i = 0; i < 512; i += 3) {
             ctx.beginPath();
@@ -192,24 +192,25 @@ class SceneManager {
             ctx.stroke();
         }
 
-        // Gold border inlays
-        ctx.strokeStyle = 'rgba(212, 175, 55, 0.25)';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(28, 28, 456, 456);
-        ctx.strokeStyle = 'rgba(212, 175, 55, 0.12)';
+        // Gleaming gold border inlays
+        ctx.strokeStyle = 'rgba(255, 215, 0, 0.45)';
+        ctx.lineWidth = 3.5;
+        ctx.strokeRect(26, 26, 460, 460);
+        ctx.strokeStyle = 'rgba(255, 215, 0, 0.22)';
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(18, 18, 476, 476);
+        ctx.strokeRect(16, 16, 480, 480);
 
         const tableTexture = new THREE.CanvasTexture(canvas);
         tableTexture.wrapS = THREE.RepeatWrapping;
         tableTexture.wrapT = THREE.RepeatWrapping;
         tableTexture.repeat.set(2, 2);
+        tableTexture.encoding = THREE.sRGBEncoding;
 
         const tableGeometry = new THREE.PlaneGeometry(tableWidth, tableDepth);
         const tableMaterial = new THREE.MeshStandardMaterial({
             map: tableTexture,
-            roughness: 0.85,
-            metalness: 0.05
+            roughness: 0.75,
+            metalness: 0.04
         });
 
         this.tableMesh = new THREE.Mesh(tableGeometry, tableMaterial);
@@ -218,7 +219,6 @@ class SceneManager {
         this.tableMesh.receiveShadow = true;
         this.tableGroup.add(this.tableMesh);
 
-        // Solid mahogany table cushion rim
         this.createTableEdge(tableWidth, tableDepth);
         this.createPhysicsWalls();
         this.scene.add(this.tableGroup);
@@ -226,11 +226,11 @@ class SceneManager {
 
     createPhysicsWalls() {
         const material = new THREE.MeshStandardMaterial({
-            color: 0x422616,
-            roughness: 0.6,
+            color: 0x5a321a,
+            roughness: 0.5,
             metalness: 0.1,
             transparent: true,
-            opacity: 0.35
+            opacity: 0.25
         });
         const defs = [
             { w: 13.5, d: 0.18, x: 0, z: 5.2 },
@@ -252,8 +252,8 @@ class SceneManager {
         const edgeHeight = 0.28;
         const edgeThickness = 0.25;
         const edgeMaterial = new THREE.MeshStandardMaterial({
-            color: 0x3d1f10,
-            roughness: 0.45,
+            color: 0x4a2512,
+            roughness: 0.4,
             metalness: 0.15
         });
 

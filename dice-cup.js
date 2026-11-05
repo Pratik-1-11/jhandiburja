@@ -52,11 +52,11 @@ class DiceCup {
         const cupGeometry = new THREE.LatheGeometry(points, 48);
         cupGeometry.computeVertexNormals();
 
-        // Authentic rich hardwood material
+        // Radiant warm amber teak / mahogany hardwood
         const cupMaterial = new THREE.MeshStandardMaterial({
-            color: 0x542911,      // Deep warm walnut / teak
-            roughness: 0.38,
-            metalness: 0.05,
+            color: 0x9e4822,      // Warm luminous amber mahogany
+            roughness: 0.32,
+            metalness: 0.08,
             side: THREE.DoubleSide
         });
 
@@ -67,9 +67,9 @@ class DiceCup {
         // Top closed cap (permanently seals the top of the inverted bucket)
         const capGeometry = new THREE.CircleGeometry(this.outerTopRadius, 48);
         const capMaterial = new THREE.MeshStandardMaterial({
-            color: 0x46220E,
-            roughness: 0.45,
-            metalness: 0.04,
+            color: 0x8a3e1c,
+            roughness: 0.35,
+            metalness: 0.06,
             side: THREE.DoubleSide
         });
         const capMesh = new THREE.Mesh(capGeometry, capMaterial);
@@ -80,32 +80,35 @@ class DiceCup {
         this.cupMesh.add(capMesh);
         this.topCapMesh = capMesh;
 
-        // Brass accent rings for handcrafted traditional aesthetic
+        // Gleaming brass accent rings for traditional handcrafted look
         const brassMaterial = new THREE.MeshStandardMaterial({
-            color: 0xD4AF37,
-            roughness: 0.28,
-            metalness: 0.75
+            color: 0xFFD700,      // Polished traditional gold / brass
+            roughness: 0.18,
+            metalness: 0.85
         });
 
         // Bottom rim brass band
-        const bottomRimGeo = new THREE.TorusGeometry(this.outerBottomRadius + 0.02, 0.07, 12, 48);
+        const bottomRimGeo = new THREE.TorusGeometry(this.outerBottomRadius + 0.02, 0.08, 12, 48);
         const bottomRim = new THREE.Mesh(bottomRimGeo, brassMaterial);
         bottomRim.rotation.x = Math.PI / 2;
-        bottomRim.position.y = 0.12;
+        bottomRim.position.y = 0.14;
+        bottomRim.castShadow = true;
         this.cupMesh.add(bottomRim);
 
         // Top rim brass band
-        const topRimGeo = new THREE.TorusGeometry(this.outerTopRadius + 0.02, 0.06, 12, 48);
+        const topRimGeo = new THREE.TorusGeometry(this.outerTopRadius + 0.02, 0.07, 12, 48);
         const topRim = new THREE.Mesh(topRimGeo, brassMaterial);
         topRim.rotation.x = Math.PI / 2;
-        topRim.position.y = this.height - 0.05;
+        topRim.position.y = this.height - 0.06;
+        topRim.castShadow = true;
         this.cupMesh.add(topRim);
 
         // Center brass decorative band
-        const midRimGeo = new THREE.TorusGeometry((this.outerBottomRadius + this.outerTopRadius) * 0.5 + 0.02, 0.05, 12, 48);
+        const midRimGeo = new THREE.TorusGeometry((this.outerBottomRadius + this.outerTopRadius) * 0.5 + 0.02, 0.06, 12, 48);
         const midRim = new THREE.Mesh(midRimGeo, brassMaterial);
         midRim.rotation.x = Math.PI / 2;
         midRim.position.y = this.height * 0.5;
+        midRim.castShadow = true;
         this.cupMesh.add(midRim);
 
         this.cupGroup.add(this.cupMesh);
@@ -116,8 +119,8 @@ class DiceCup {
         const boardThickness = 0.12;
 
         const boardMaterial = new THREE.MeshStandardMaterial({
-            color: 0xC19A5B, // Rich golden-brown fine wood
-            roughness: 0.7,
+            color: 0xD4B272, // Luminous fine golden amber wood
+            roughness: 0.42,
             metalness: 0.04
         });
         const boardMesh = new THREE.Mesh(
@@ -131,8 +134,8 @@ class DiceCup {
 
         // Darker raised wooden border around board
         const borderMaterial = new THREE.MeshStandardMaterial({
-            color: 0x5C381E,
-            roughness: 0.5,
+            color: 0x66391a,
+            roughness: 0.45,
             metalness: 0.1
         });
         const borderMesh = new THREE.Mesh(

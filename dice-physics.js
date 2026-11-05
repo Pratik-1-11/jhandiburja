@@ -25,9 +25,9 @@ class DicePhysics {
         this.clock = null;
 
         this.onRattle = null;
-        this.rattleMinImpact = 1.0;
+        this.rattleMinImpact = 0.9;
 
-        this.shakePower = (typeof options.shakePower === 'number') ? options.shakePower : 1.2;
+        this.shakePower = (typeof options.shakePower === 'number') ? options.shakePower : 1.35;
 
         this.DICE_SIZE = 1.25;
         this.HALF_DICE = this.DICE_SIZE / 2;
@@ -58,19 +58,19 @@ class DicePhysics {
         // Contact materials
         world.addContactMaterial(new C.ContactMaterial(dieMat, tableMat, {
             friction: 0.45,
-            restitution: 0.22,
+            restitution: 0.24,
             contactEquationStiffness: 1e7,
             contactEquationRelaxation: 3
         }));
         world.addContactMaterial(new C.ContactMaterial(dieMat, cupMat, {
-            friction: 0.25,
-            restitution: 0.28,
+            friction: 0.22,
+            restitution: 0.30,
             contactEquationStiffness: 1e7,
             contactEquationRelaxation: 3
         }));
         world.addContactMaterial(new C.ContactMaterial(dieMat, dieMat, {
-            friction: 0.35,
-            restitution: 0.25,
+            friction: 0.32,
+            restitution: 0.28,
             contactEquationStiffness: 1e7,
             contactEquationRelaxation: 3
         }));
@@ -92,8 +92,8 @@ class DicePhysics {
         var wallDefs = [
             { w: 13.5, d: 0.2, h: 1.0, x: 0, z: 5.2 },
             { w: 13.5, d: 0.2, h: 1.0, x: 0, z: -5.2 },
-            { w: 0.2,  d: 10.6, h: 1.0, x: 6.6, z: 0 },
-            { w: 0.2,  d: 10.6, h: 1.0, x: -6.6, z: 0 }
+            { w: 0.2, d: 10.6, h: 1.0, x: 6.6, z: 0 },
+            { w: 0.2, d: 10.6, h: 1.0, x: -6.6, z: 0 }
         ];
         for (var w = 0; w < wallDefs.length; w++) {
             var def = wallDefs[w];
@@ -140,17 +140,23 @@ class DicePhysics {
                 mass: 1.0,
                 material: dieMat,
                 shape: shape,
-                linearDamping: 0.15,
-                angularDamping: 0.20,
+                linearDamping: 0.12,
+                angularDamping: 0.16,
                 allowSleep: true,
                 sleepSpeedLimit: 0.15,
                 sleepTimeLimit: 0.25
             });
 
-            // Start inside cup clustered near center
+            // Start inside cup with randomized 3D orientations
             var ang = (i / 6) * Math.PI * 2 + 0.3;
             var rad = 0.95;
             body.position.set(Math.cos(ang) * rad, half + 0.05, Math.sin(ang) * rad);
+            body.quaternion.setFromEuler(
+                Math.random() * Math.PI * 2,
+                Math.random() * Math.PI * 2,
+                Math.random() * Math.PI * 2
+            );
+
             body.addEventListener('collide', this._onCollide.bind(this));
             world.addBody(body);
             this.bodies.push(body);
@@ -194,14 +200,19 @@ class DicePhysics {
         }
     }
 
-    /** Reset dice into cluster inside cup */
+    /** Reset dice into cluster inside cup with varied orientations */
     reset() {
         for (var i = 0; i < 6; i++) {
             var body = this.bodies[i];
             var ang = (i / 6) * Math.PI * 2 + 0.3;
             var rad = 0.95;
             body.position.set(Math.cos(ang) * rad, this.HALF_DICE + 0.05, Math.sin(ang) * rad);
-            body.quaternion.set(0, 0, 0, 1);
+            // Diverse 3D orientation so dice never start identical
+            body.quaternion.setFromEuler(
+                Math.random() * Math.PI * 2,
+                Math.random() * Math.PI * 2,
+                Math.random() * Math.PI * 2
+            );
             body.velocity.setZero();
             body.angularVelocity.setZero();
             body.force.setZero();
@@ -226,7 +237,7 @@ class DicePhysics {
 
     /**
      * Physical shake: Agitates the cup kinematically in 3D.
-     * Momentum transfers directly to dice via hollow wall collisions.
+     * Momentum transfers directly to dice via hollow wall collisions and off-center torques.
      */
     async shake(durationMs = 1200) {
         if (!this.enabled) return;
@@ -235,9 +246,14 @@ class DicePhysics {
         var lastAgitate = 0;
         var C = window.CANNON;
 
-        // Wake all dice
+        // Wake all dice and give initial rotational kick
         for (var d = 0; d < 6; d++) {
             this.bodies[d].wakeUp();
+            this.bodies[d].angularVelocity.set(
+                (Math.random() - 0.5) * 20,
+                (Math.random() - 0.5) * 20,
+                (Math.random() - 0.5) * 20
+            );
         }
 
         return new Promise((resolve) => {
@@ -246,43 +262,52 @@ class DicePhysics {
                 var progress = Math.min(elapsed / durationMs, 1);
                 var envelope = Math.sin(progress * Math.PI);
 
-                // Kinematic cup shaking motion
+                // Kinematic cup shaking motion in 3D
                 var freq = 0.024;
-                var ampX = 0.45 * envelope * this.shakePower;
-                var ampZ = 0.38 * envelope * this.shakePower;
-                var liftY = Math.abs(Math.sin(elapsed * 0.02)) * 0.35 * envelope;
+                var ampX = 0.55 * envelope * this.shakePower;
+                var ampZ = 0.45 * envelope * this.shakePower;
+                var liftY = Math.abs(Math.sin(elapsed * 0.022)) * 0.42 * envelope;
 
                 var cupX = Math.cos(elapsed * freq * 1.3) * ampX;
                 var cupZ = Math.sin(elapsed * freq * 1.7) * ampZ;
                 var cupY = liftY;
 
-                var rotZ = Math.sin(elapsed * freq * 1.5) * 0.08 * envelope;
-                var rotX = Math.cos(elapsed * freq * 1.2) * 0.07 * envelope;
+                var rotZ = Math.sin(elapsed * freq * 1.5) * 0.10 * envelope;
+                var rotX = Math.cos(elapsed * freq * 1.2) * 0.08 * envelope;
 
                 this.cupBody.position.set(cupX, cupY, cupZ);
                 this.cupBody.quaternion.setFromEuler(rotX, 0, rotZ);
 
-                // Hand agitation: impart natural tumble bursts during shaking
-                if (elapsed - lastAgitate > 85 && progress < 0.85) {
+                // Agitation bursts with off-center contact points for genuine physical torque
+                if (elapsed - lastAgitate > 80 && progress < 0.88) {
                     lastAgitate = elapsed;
                     for (var i = 0; i < 6; i++) {
                         var body = this.bodies[i];
                         body.wakeUp();
 
-                        // Radial impulse + spin
                         var p = this.shakePower * envelope;
+                        // Linear impulse
                         var impulse = new C.Vec3(
-                            (Math.random() - 0.5) * 4.5 * p,
-                            (Math.random() * 2.5 + 0.8) * p,
-                            (Math.random() - 0.5) * 4.5 * p
+                            (Math.random() - 0.5) * 6.0 * p,
+                            (Math.random() * 3.5 + 1.2) * p,
+                            (Math.random() - 0.5) * 6.0 * p
                         );
-                        body.applyImpulse(impulse, body.position);
 
-                        body.angularVelocity.vadd(new C.Vec3(
-                            (Math.random() - 0.5) * 16 * p,
-                            (Math.random() - 0.5) * 16 * p,
-                            (Math.random() - 0.5) * 16 * p
-                        ), body.angularVelocity);
+                        // CRITICAL: Off-center lever arm produces strong rotational torque (r x F)
+                        var offset = new C.Vec3(
+                            (Math.random() - 0.5) * this.DICE_SIZE * 0.85,
+                            (Math.random() - 0.5) * this.DICE_SIZE * 0.85,
+                            (Math.random() - 0.5) * this.DICE_SIZE * 0.85
+                        );
+                        var contactPoint = body.position.vadd(offset, new C.Vec3());
+                        body.applyImpulse(impulse, contactPoint);
+
+                        // Injection of chaotic 3D spin so every die tumbles across multiple faces
+                        body.angularVelocity.set(
+                            (Math.random() - 0.5) * 35 * p,
+                            (Math.random() - 0.5) * 35 * p,
+                            (Math.random() - 0.5) * 35 * p
+                        );
                     }
                 }
 

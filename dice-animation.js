@@ -40,13 +40,13 @@ class DiceAnimationEngine {
                 this.physics.cupBody.quaternion.set(0, 0, 0, 1);
                 await this.sleep(150);
 
-                // Phase 2: Agitate cup — dice tumble naturally inside
+                // Phase 2: Agitate cup — dice tumble chaotically inside with off-center torques
                 await this.physics.shake(reduced ? 600 : 1200);
 
                 // Phase 3: Shaking ends — dice continue moving inside until truly settled
                 await this.physics.waitForSettle();
 
-                // Phase 4: Read settled face results directly from physics quaternions
+                // Phase 4: Read settled face results directly from physics body quaternions
                 var settled = this.physics.getSettledResults();
                 var results = (settled && settled.length === 6) ? settled : fallbackResults;
 
@@ -75,12 +75,14 @@ class DiceAnimationEngine {
             cup.shake(shakeDuration, 1.2, resolve);
         });
 
-        // Orient dice while concealed under cup
+        // Orient dice while concealed under cup with randomized yaw
         for (let i = 0; i < meshes.length; i++) {
             const mesh = meshes[i];
             const angle = (i / 6) * Math.PI * 2 + 0.3;
             mesh.position.set(Math.cos(angle) * radius, endY, Math.sin(angle) * radius);
-            mesh.quaternion.setFromEuler(this.getDeterministicRotation(fallbackResults[i]));
+            const baseRot = this.getDeterministicRotation(fallbackResults[i]);
+            mesh.quaternion.setFromEuler(baseRot);
+            mesh.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI * 2);
         }
 
         await this.sleep(80);

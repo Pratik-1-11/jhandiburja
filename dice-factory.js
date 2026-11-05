@@ -1,6 +1,6 @@
 /**
  * 3D Dice Factory for Jhandi Burja
- * Pure Three.js mesh factory — vibrant textures, no physics engine
+ * High-visibility, vibrant textures with sRGB color encoding and polished casino materials
  */
 
 class DiceFactory {
@@ -11,12 +11,12 @@ class DiceFactory {
 
         // Symbol colors for vibrant dice faces
         this.symbolColors = [
-            { bg: '#FF1744', border: '#D50000', icon: '#FFFFFF', label: 'Jhandi' },   // 1 - Bright red
-            { bg: '#FF9100', border: '#FF6D00', icon: '#FFFFFF', label: 'Burja' },    // 2 - Bright orange
-            { bg: '#2979FF', border: '#2962FF', icon: '#FFFFFF', label: 'Itta' },     // 3 - Bright blue
-            { bg: '#FF1744', border: '#C62828', icon: '#FFFFFF', label: 'Paan' },     // 4 - Red heart
-            { bg: '#D500F9', border: '#AA00FF', icon: '#FFFFFF', label: 'Chidi' },    // 5 - Bright purple
-            { bg: '#00E676', border: '#00C853', icon: '#FFFFFF', label: 'Hukum' }     // 6 - Bright green
+            { bg: '#E52222', border: '#B71C1C', icon: '#FFFFFF', label: 'Jhandi' },   // 1 - Bright red flag
+            { bg: '#FF8800', border: '#E65100', icon: '#FFFFFF', label: 'Burja' },    // 2 - Vivid orange flower/crown
+            { bg: '#1A73E8', border: '#0D47A1', icon: '#FFFFFF', label: 'Itta' },     // 3 - Royal blue diamond/brick
+            { bg: '#D01739', border: '#880E4F', icon: '#FFFFFF', label: 'Paan' },     // 4 - Ruby red heart
+            { bg: '#9C27B0', border: '#4A148C', icon: '#FFFFFF', label: 'Chidi' },    // 5 - Electric purple club
+            { bg: '#1B9E3E', border: '#0A5C22', icon: '#FFFFFF', label: 'Hukum' }     // 6 - Vivid emerald spade
         ];
     }
 
@@ -49,45 +49,65 @@ class DiceFactory {
         const ctx = canvas.getContext('2d');
         const colors = this.symbolColors[index];
 
-        // Solid bright background
+        // Base background with rich color
         ctx.fillStyle = colors.bg;
         ctx.fillRect(0, 0, size, size);
 
-        // Outer border
+        // Bold outer contrast border
         ctx.strokeStyle = colors.border;
-        ctx.lineWidth = 20;
-        ctx.strokeRect(10, 10, size - 20, size - 20);
+        ctx.lineWidth = 18;
+        ctx.strokeRect(9, 9, size - 18, size - 18);
 
-        // Draw the symbol image large and centered
-        const padding = 60;
-        const available = size - padding * 2;
+        // Inset rounded white backdrop card to make the symbol pop with high contrast
+        const pad = 42;
+        const cardSize = size - pad * 2;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        if (ctx.roundRect) {
+            ctx.roundRect(pad, pad, cardSize, cardSize - 32, 28);
+        } else {
+            ctx.rect(pad, pad, cardSize, cardSize - 32);
+        }
+        ctx.fill();
+
+        ctx.strokeStyle = colors.border;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        // Draw symbol image centered inside the white card
+        const imgPadding = 24;
+        const availW = cardSize - imgPadding * 2;
+        const availH = cardSize - 32 - imgPadding * 2;
         const aspect = img.width / img.height;
         let drawW, drawH;
         if (aspect > 1) {
-            drawW = available;
-            drawH = available / aspect;
+            drawW = availW;
+            drawH = availW / aspect;
         } else {
-            drawH = available;
-            drawW = available * aspect;
+            drawH = availH;
+            drawW = availH * aspect;
         }
-        const drawX = (size - drawW) / 2;
-        const drawY = (size - drawH) / 2;
+        const drawX = pad + (cardSize - drawW) / 2;
+        const drawY = pad + (cardSize - 32 - drawH) / 2;
 
         ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-        // Symbol number label at bottom
+        // Bold white label with dark drop shadow at bottom
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = 'bold 52px Arial';
+        ctx.font = '900 48px Arial, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
-        ctx.shadowColor = 'rgba(0,0,0,0.7)';
-        ctx.shadowBlur = 8;
-        ctx.fillText(colors.label, size / 2, size - 28);
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 3;
+        ctx.fillText(colors.label.toUpperCase(), size / 2, size - 16);
         ctx.shadowBlur = 0;
 
         const texture = new THREE.CanvasTexture(canvas);
         texture.magFilter = THREE.LinearFilter;
         texture.minFilter = THREE.LinearMipmapLinearFilter;
+        // CRITICAL: Set sRGBEncoding so colors are vibrant and not darkened by gamma correction
+        texture.encoding = THREE.sRGBEncoding;
         texture.needsUpdate = true;
         return texture;
     }
@@ -100,37 +120,26 @@ class DiceFactory {
         const ctx = canvas.getContext('2d');
         const colors = this.symbolColors[index];
 
-        // Colored background
         ctx.fillStyle = colors.bg;
         ctx.fillRect(0, 0, size, size);
 
-        // Border
-        ctx.strokeStyle = colors.border;
-        ctx.lineWidth = 20;
-        ctx.strokeRect(10, 10, size - 20, size - 20);
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 16;
+        ctx.strokeRect(12, 12, size - 24, size - 24);
 
-        // Large number
-        ctx.fillStyle = colors.icon;
-        ctx.font = 'bold 200px Arial';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '900 180px Arial';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText((index + 1).toString(), size / 2, size / 2 - 20);
+        ctx.fillText((index + 1).toString(), size / 2, size / 2 - 25);
 
-        // Label
-        ctx.font = 'bold 48px Arial';
-        ctx.fillText(colors.label, size / 2, size - 60);
+        ctx.font = '900 52px Arial';
+        ctx.fillText(colors.label.toUpperCase(), size / 2, size - 55);
 
         const texture = new THREE.CanvasTexture(canvas);
+        texture.encoding = THREE.sRGBEncoding;
         texture.needsUpdate = true;
         return texture;
-    }
-
-    lightenColor(hex, percent) {
-        const num = parseInt(hex.replace('#', ''), 16);
-        const r = Math.min(255, (num >> 16) + percent);
-        const g = Math.min(255, ((num >> 8) & 0x00FF) + percent);
-        const b = Math.min(255, (num & 0x0000FF) + percent);
-        return '#' + (0x1000000 + r * 0x10000 + g * 0x100 + b).toString(16).slice(1);
     }
 
     createRoundedBoxGeometry(width, height, depth, segments, radius) {
@@ -173,18 +182,19 @@ class DiceFactory {
 
     createDiceMaterials() {
         // Physical face index → symbol texture index
-        // Face 0 (shown by result=1) → Jhandi (0)
-        // Face 1 (shown by result=2) → Burja (1)
-        // Face 2 (shown by result=3) → Itta (2)
-        // Face 3 (shown by result=4) → Paan (3)
-        // Face 4 (shown by result=5) → Chidi (4)
-        // Face 5 (shown by result=6) → Hukum (5)
+        // Face 0 (+X) → Jhandi (0)
+        // Face 1 (-X) → Burja (1)
+        // Face 2 (+Y) → Itta (2)
+        // Face 3 (-Y) → Paan (3)
+        // Face 4 (+Z) → Chidi (4)
+        // Face 5 (-Z) → Hukum (5)
         const faceOrder = [0, 1, 2, 3, 4, 5];
         return faceOrder.map(function(symbolIndex) {
             return new THREE.MeshStandardMaterial({
                 map: this.symbolTextures[symbolIndex],
-                roughness: 0.3,
-                metalness: 0.0,
+                color: 0xffffff,
+                roughness: 0.18,
+                metalness: 0.02,
                 side: THREE.FrontSide
             });
         }.bind(this));
