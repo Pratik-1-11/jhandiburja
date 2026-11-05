@@ -191,27 +191,22 @@ class DiceFactory {
     }
 
     createDie(index) {
-        var diceSize = 1.5;
-        var geometry = this.createRoundedBoxGeometry(diceSize, diceSize, diceSize, 4, 0.1);
+        var diceSize = 1.25;
+        var geometry = this.createRoundedBoxGeometry(diceSize, diceSize, diceSize, 4, 0.08);
         var materials = this.createDiceMaterials();
 
         var mesh = new THREE.Mesh(geometry, materials);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
 
-        var spacing = diceSize * 1.3;
-        var positions = [
-            { x: -spacing, z: -spacing * 0.3 },
-            { x: 0,        z: -spacing * 0.3 },
-            { x: spacing,  z: -spacing * 0.3 },
-            { x: -spacing, z: spacing * 0.5 },
-            { x: 0,        z: spacing * 0.5 },
-            { x: spacing,  z: spacing * 0.5 }
-        ];
+        var angle = (index / 6) * Math.PI * 2 + 0.3;
+        var radius = 0.95;
+        var startX = Math.cos(angle) * radius;
+        var startZ = Math.sin(angle) * radius;
+        var startY = diceSize / 2;
 
-        var startY = diceSize / 2 + 0.1;
-        mesh.position.set(positions[index].x, startY, positions[index].z);
-        mesh.visible = false;
+        mesh.position.set(startX, startY, startZ);
+        mesh.visible = true;
 
         this.scene.add(mesh);
         this.diceMeshes.push({ mesh: mesh, index: index });

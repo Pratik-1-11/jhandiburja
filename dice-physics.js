@@ -1,10 +1,8 @@
 /**
- * DicePhysics — cannon-es physics for Jhandi Burja
- * Deterministic results: dice tumble realistically, then SNAP to the
- * predetermined faceOrder results so 3D always matches the 2D payout.
- *
- * Requires vendor/cannon-es.global.js to have exposed window.CANNON.
- * Disables itself on weak devices (hardwareConcurrency <= 4).
+ * DicePhysics — High-Fidelity Rigid-Body Physics Engine for Jhandi Burja
+ * Powered by Cannon-es. Simulates authentic physical tumbling of 6 dice inside
+ * a hollow 3D cup, natural momentum transfer, realistic collision audio,
+ * and genuine face detection directly from settled physics quaternions.
  */
 
 class DicePhysics {
@@ -13,12 +11,12 @@ class DicePhysics {
         this.scene = scene;
         this.diceMeshes = diceMeshes || [];
         this.cupGroup = cupGroup || null;
+        this.boardGroup = options.boardGroup || null;
 
         this.world = null;
         this.bodies = [];
         this.cupBody = null;
         this.boardBody = null;
-        this.boardGroup = options.boardGroup || null;
         this.tableWalls = [];
 
         this.enabled = false;
@@ -26,93 +24,76 @@ class DicePhysics {
         this.rafId = null;
         this.clock = null;
 
-        this.onRattle = null;           // fn(intensity 0..1) — collision-driven sound
-        this.rattleMinImpact = 1.2;
+        this.onRattle = null;
+        this.rattleMinImpact = 1.0;
 
-        // Tuning knobs — more power = more violent tumble (pass via options)
-        this.shakePower = (typeof options.shakePower === 'number') ? options.shakePower : 1.0;
-        this.spillPower = (typeof options.spillPower === 'number') ? options.spillPower : 1.0;
+        this.shakePower = (typeof options.shakePower === 'number') ? options.shakePower : 1.2;
 
-        this.DICE_SIZE = 1.5;
-        this.SPACING = 1.95;
-        this.END_Y = this.DICE_SIZE / 2 + 0.1;
+        this.DICE_SIZE = 1.25;
+        this.HALF_DICE = this.DICE_SIZE / 2;
+        this.END_Y = this.HALF_DICE;
 
-        this.GRID = [
-            { x: -this.SPACING, z: -this.SPACING * 0.3 },
-            { x: 0,             z: -this.SPACING * 0.3 },
-            { x: this.SPACING,  z: -this.SPACING * 0.3 },
-            { x: -this.SPACING, z: this.SPACING * 0.5 },
-            { x: 0,             z: this.SPACING * 0.5 },
-            { x: this.SPACING,  z: this.SPACING * 0.5 }
-        ];
-
-        // Three.js BoxGeometry materials: 0=+X 1=-X 2=+Y 3=-Y 4=+Z 5=-Z
-        // Result 1-6 → rotation that puts the symbol face on top
-        this.FACE_ROTATION = {
-            1: [0, 0, Math.PI / 2],
-            2: [0, 0, -Math.PI / 2],
-            3: [0, 0, 0],
-            4: [0, 0, Math.PI],
-            5: [-Math.PI / 2, 0, 0],
-            6: [Math.PI / 2, 0, 0]
-        };
-
-        this.weakDevice = false;
-        if (typeof navigator !== 'undefined') {
-            this.weakDevice = (navigator.hardwareConcurrency || 8) <= 4;
-        }
-        if (options.allowPhysics === false) {
-            this.weakDevice = true;
-        }
+        // Cup dimensions (matching visual DiceCup)
+        this.outerBottomRadius = 3.0;
+        this.innerBottomRadius = 2.65;
+        this.outerTopRadius = 2.4;
+        this.innerTopRadius = 2.05;
+        this.cupHeight = 4.8;
     }
 
     init() {
-        if (!window.CANNON || this.enabled || this.weakDevice) return false;
+        if (!window.CANNON || this.enabled) return false;
 
         var C = window.CANNON;
-        var world = new C.World({ gravity: new C.Vec3(0, -30, 0) });
+        var world = new C.World({ gravity: new C.Vec3(0, -28, 0) });
         world.broadphase = new C.SAPBroadphase(world);
         world.allowSleep = true;
-        world.solver.iterations = 10;
+        world.solver.iterations = 14;
+        world.solver.tolerance = 0.001;
 
         var dieMat = new C.Material('die');
         var tableMat = new C.Material('table');
         var cupMat = new C.Material('cup');
 
+        // Contact materials
         world.addContactMaterial(new C.ContactMaterial(dieMat, tableMat, {
-            friction: 0.5,
-            restitution: 0.26
+            friction: 0.45,
+            restitution: 0.22,
+            contactEquationStiffness: 1e7,
+            contactEquationRelaxation: 3
         }));
         world.addContactMaterial(new C.ContactMaterial(dieMat, cupMat, {
-            friction: 0.2,
-            restitution: 0.15
+            friction: 0.25,
+            restitution: 0.28,
+            contactEquationStiffness: 1e7,
+            contactEquationRelaxation: 3
         }));
         world.addContactMaterial(new C.ContactMaterial(dieMat, dieMat, {
-            friction: 0.3,
-            restitution: 0.18
+            friction: 0.35,
+            restitution: 0.25,
+            contactEquationStiffness: 1e7,
+            contactEquationRelaxation: 3
         }));
 
-        // Table: static infinite plane at y=0
+        // Table floor: static infinite plane at y = 0
         var tableBody = new C.Body({ mass: 0, material: tableMat });
         tableBody.addShape(new C.Plane());
         tableBody.quaternion.setFromAxisAngle(new C.Vec3(1, 0, 0), -Math.PI / 2);
         world.addBody(tableBody);
 
-        // Board: thin flat plywood plate the dice land on. Kept static and
-        // posed directly each tick, so the whole assembly (board + cup) can
-        // shake and tilt together in every direction.
+        // Wooden gaming board: 10.0 x 10.0 x 0.12, flush with y = 0
         var boardBody = new C.Body({ mass: 0, material: tableMat });
-        boardBody.addShape(new C.Box(new C.Vec3(4.3, 0.05, 4.3)));
-        boardBody.position.set(0, -0.05, 0);
+        boardBody.addShape(new C.Box(new C.Vec3(5.0, 0.06, 5.0)));
+        boardBody.position.set(0, -0.06, 0);
         world.addBody(boardBody);
         this.boardBody = boardBody;
 
-        // Invisible table-edge walls keep dice on the felt
+        // Table safety edge walls to keep dice on table
         var wallDefs = [
-            { w: 13.3, d: 0.15, h: 0.25, x: 0, z: 5.15 },
-            { w: 13.3, d: 0.15, h: 0.25, x: 0, z: -5.15 },
-            { w: 0.15, d: 10,   h: 0.25, x: 6.575, z: 0 },
-            { w: 0.15, d: 10,   h: 0.25, x: -6.575, z: 0 }
+            { w: 13.5, d: 0.2, h: 1.0, x: 0, z: 5.2 },
+            { w: 13.5, d: 0.2, h: 1.0, x: 0, z: -5.2 },
+            { w: 0.2,  d: 10.6, h: 1.0, x: 6.6, z: 0 },
+            { w: 0.2,  d: 10.6, h: 1.0, x: -6.6, z: 0 }
         ];
         for (var w = 0; w < wallDefs.length; w++) {
             var def = wallDefs[w];
@@ -123,37 +104,53 @@ class DicePhysics {
             this.tableWalls.push(wall);
         }
 
-        // Cup: truncated cone (radiusBottom 5.0, radiusTop 3.2, height 4.2)
-        // CANNON.Cylinder axis = Y, center at half height.
-        var cupShape = new C.Cylinder(3.2, 5.0, 4.2, 16);
+        // Hollow compound collision cup: 16 wall segment boxes + 1 roof cap
         var cupBody = new C.Body({ mass: 0, material: cupMat });
-        cupBody.addShape(cupShape);
-        cupBody.position.set(0, 2.1, 0);
+        var numSegments = 16;
+        var wallThickness = this.outerBottomRadius - this.innerBottomRadius; // ~0.35
+        var rMid = (this.innerBottomRadius + this.outerBottomRadius) * 0.5; // ~2.82
+        var segWidth = 2 * rMid * Math.tan(Math.PI / numSegments) + 0.15; // with overlap
+
+        for (var s = 0; s < numSegments; s++) {
+            var angle = (s / numSegments) * Math.PI * 2;
+            var boxShape = new C.Box(new C.Vec3(wallThickness / 2, this.cupHeight / 2, segWidth / 2));
+            var posX = Math.cos(angle) * rMid;
+            var posZ = Math.sin(angle) * rMid;
+            var posY = this.cupHeight / 2;
+
+            var quat = new C.Quaternion();
+            quat.setFromAxisAngle(new C.Vec3(0, 1, 0), -angle);
+
+            cupBody.addShape(boxShape, new C.Vec3(posX, posY, posZ), quat);
+        }
+
+        // Top roof cap: seals top of the inverted cup
+        var roofShape = new C.Box(new C.Vec3(this.outerTopRadius, 0.15, this.outerTopRadius));
+        cupBody.addShape(roofShape, new C.Vec3(0, this.cupHeight + 0.15, 0));
+
+        cupBody.position.set(0, 0, 0);
         world.addBody(cupBody);
         this.cupBody = cupBody;
 
-        // Temporary top lid so dice rattle inside during shake (removed on spill)
-        var lidShape = new C.Cylinder(2.9, 2.9, 0.1, 12);
-        this.lidBody = new C.Body({ mass: 0 });
-        this.lidBody.addShape(lidShape);
-        this.lidBody.position.set(0, 4.4, 0);
-        this.lidBody.collisionResponse = false;
-        world.addBody(this.lidBody);
-        this.lidBody.collisionResponse = true;
-        this.lidVisible = true;
-
-        // Six dice bodies (mass 1, box 1.5)
-        var half = this.DICE_SIZE / 2;
+        // Six dynamic dice rigid bodies
+        var half = this.HALF_DICE;
         for (var i = 0; i < 6; i++) {
             var shape = new C.Box(new C.Vec3(half, half, half));
             var body = new C.Body({
-                mass: 1,
+                mass: 1.0,
                 material: dieMat,
                 shape: shape,
+                linearDamping: 0.15,
+                angularDamping: 0.20,
                 allowSleep: true,
-                sleepSpeedLimit: 0.3,
-                sleepTimeLimit: 0.4
+                sleepSpeedLimit: 0.15,
+                sleepTimeLimit: 0.25
             });
+
+            // Start inside cup clustered near center
+            var ang = (i / 6) * Math.PI * 2 + 0.3;
+            var rad = 0.95;
+            body.position.set(Math.cos(ang) * rad, half + 0.05, Math.sin(ang) * rad);
             body.addEventListener('collide', this._onCollide.bind(this));
             world.addBody(body);
             this.bodies.push(body);
@@ -162,64 +159,86 @@ class DicePhysics {
         this.world = world;
         this.clock = new THREE.Clock();
         this.enabled = true;
+        this._syncVisuals();
         return true;
     }
 
     _onCollide(e) {
-        if (!this.onRattle) return;
         var impact = 0;
         try {
             impact = e.contact.getImpactVelocityAlongNormal();
         } catch (err) {
             return;
         }
-        if (impact >= this.rattleMinImpact) {
-            this.onRattle(Math.min(1, impact / 6));
+
+        if (impact < this.rattleMinImpact) return;
+
+        var normImpact = Math.min(1.0, (impact - this.rattleMinImpact) / 6.0);
+
+        // Physical collision audio routing
+        if (window.soundManager) {
+            var targetMat = e.body && e.body.material ? e.body.material.name : '';
+            if (targetMat === 'die') {
+                window.soundManager.playDieDieImpact(normImpact);
+            } else if (targetMat === 'cup') {
+                window.soundManager.playDieCupImpact(normImpact);
+            } else if (targetMat === 'table') {
+                window.soundManager.playDieTableImpact(normImpact);
+            } else {
+                window.soundManager.playDieDieImpact(normImpact * 0.7);
+            }
+        }
+
+        if (this.onRattle) {
+            this.onRattle(normImpact);
         }
     }
 
-    /** Reset dice into the cup at the grid, neutral cup pose */
+    /** Reset dice into cluster inside cup */
     reset() {
         for (var i = 0; i < 6; i++) {
             var body = this.bodies[i];
-            body.position.set(this.GRID[i].x, this.END_Y, this.GRID[i].z);
+            var ang = (i / 6) * Math.PI * 2 + 0.3;
+            var rad = 0.95;
+            body.position.set(Math.cos(ang) * rad, this.HALF_DICE + 0.05, Math.sin(ang) * rad);
             body.quaternion.set(0, 0, 0, 1);
             body.velocity.setZero();
             body.angularVelocity.setZero();
             body.force.setZero();
             body.torque.setZero();
             body.wakeUp();
+
             var mesh = this.diceMeshes[i].mesh;
             mesh.position.copy(body.position);
             mesh.quaternion.copy(body.quaternion);
-            mesh.visible = false;
+            mesh.visible = true;
         }
-        this.cupBody.position.set(0, 2.1, 0);
+
+        this.cupBody.position.set(0, 0, 0);
         this.cupBody.quaternion.set(0, 0, 0, 1);
-        if (this.boardBody) {
-            this.boardBody.position.set(0, -0.05, 0);
-            this.boardBody.quaternion.set(0, 0, 0, 1);
+        if (this.cupGroup) {
+            this.cupGroup.position.set(0, 0, 0);
+            this.cupGroup.quaternion.set(0, 0, 0, 1);
+            this.cupGroup.visible = true;
         }
-        this.lidBody.position.set(0, 4.4, 0);
-        this.lidVisible = true;
-        // Spill() removes the physics lid; put it back before the next shake
-        if (this.world && this.world.bodies.indexOf(this.lidBody) === -1) {
-            this.world.addBody(this.lidBody);
-        }
-        this._syncCup();
+        this._syncVisuals();
     }
 
-    /** Cup moves with the shaker: human-like random wobble + thud bursts.
-     *  Dice are knocked around with linear AND angular kicks so they visibly
-     *  tumble inside, then a quick slam-down sells the end of the shake. */
-    async shake(durationMs) {
+    /**
+     * Physical shake: Agitates the cup kinematically in 3D.
+     * Momentum transfers directly to dice via hollow wall collisions.
+     */
+    async shake(durationMs = 1200) {
         if (!this.enabled) return;
         this.active = true;
         var start = performance.now();
-        var lastShuffle = 0;
-        var thumpNext = start + 150 + Math.random() * 200;
-        var wob = { x: 0, y: 0, rz: 0, rx: 0, ry: 0, tx: 0, ty: 0, trz: 0, trx: 0, try: 0, next: 0 };
-        var i, body, v, offset;
+        var lastAgitate = 0;
+        var C = window.CANNON;
+
+        // Wake all dice
+        for (var d = 0; d < 6; d++) {
+            this.bodies[d].wakeUp();
+        }
 
         return new Promise((resolve) => {
             var tick = () => {
@@ -227,98 +246,43 @@ class DicePhysics {
                 var progress = Math.min(elapsed / durationMs, 1);
                 var envelope = Math.sin(progress * Math.PI);
 
-                // Random-walk wobble: retarget the cup pose every 90-160ms
-                if (elapsed >= wob.next) {
-                    wob.next = elapsed + 90 + Math.random() * 70;
-                    var s = envelope * 2;
-                    wob.tx = (Math.random() * 0.34 - 0.17) * s;
-                    wob.ty = (Math.random() * 0.22 - 0.11) * s;
-                    wob.trz = (Math.random() * 0.1 - 0.05) * s;
-                    wob.trx = (Math.random() * 0.06 - 0.03) * s;
-                    wob.try = (Math.random() * 0.08 - 0.04) * s;
-                }
-                wob.x += (wob.tx - wob.x) * 0.35;
-                wob.y += (wob.ty - wob.y) * 0.35;
-                wob.rz += (wob.trz - wob.rz) * 0.35;
-                wob.rx += (wob.trx - wob.rx) * 0.35;
-                wob.ry += (wob.try - wob.ry) * 0.35;
+                // Kinematic cup shaking motion
+                var freq = 0.024;
+                var ampX = 0.45 * envelope * this.shakePower;
+                var ampZ = 0.38 * envelope * this.shakePower;
+                var liftY = Math.abs(Math.sin(elapsed * 0.02)) * 0.35 * envelope;
 
-                // End-of-shake slam-down: press the cup into the table, then recover
-                var dip = 0;
-                if (progress > 0.8) {
-                    dip = -0.12 * Math.sin((progress - 0.8) / 0.2 * Math.PI);
-                }
-                this.cupBody.position.x = wob.x;
-                this.cupBody.position.y = 2.1 + wob.y + dip;
-                this.cupBody.quaternion.setFromEuler(wob.rx, wob.ry, wob.rz);
+                var cupX = Math.cos(elapsed * freq * 1.3) * ampX;
+                var cupZ = Math.sin(elapsed * freq * 1.7) * ampZ;
+                var cupY = liftY;
 
-                // The board shakes and tilts WITH the cup so every axis tumbles.
-                // Position keeps a small lateral sway; the orientation follows
-                // the cup's wobble so both angles (tilt + roll) move together.
-                if (this.boardBody) {
-                    this.boardBody.position.set(wob.x / 2, -0.05, wob.x / 2);
-                    this.boardBody.quaternion.setFromEuler(wob.rx, wob.ry, wob.rz);
-                }
+                var rotZ = Math.sin(elapsed * freq * 1.5) * 0.08 * envelope;
+                var rotX = Math.cos(elapsed * freq * 1.2) * 0.07 * envelope;
 
-                if (elapsed >= thumpNext) {
-                    // Hard thud: dice genuinely tumble (big linear + angular kicks)
-                    thumpNext = elapsed + 150 + Math.random() * 180;
-                    for (i = 0; i < 6; i++) {
-                        body = this.bodies[i];
-                        if (body.sleepState === 2) body.wakeUp();
-                        var p = this.shakePower;
-                        var mag = (3.5 + Math.random() * 3.5) * envelope * p;
-                        v = new window.CANNON.Vec3(
-                            (Math.random() - 0.5) * 6,
-                            Math.random() * 3 + 0.9,
-                            (Math.random() - 0.5) * 6
+                this.cupBody.position.set(cupX, cupY, cupZ);
+                this.cupBody.quaternion.setFromEuler(rotX, 0, rotZ);
+
+                // Hand agitation: impart natural tumble bursts during shaking
+                if (elapsed - lastAgitate > 85 && progress < 0.85) {
+                    lastAgitate = elapsed;
+                    for (var i = 0; i < 6; i++) {
+                        var body = this.bodies[i];
+                        body.wakeUp();
+
+                        // Radial impulse + spin
+                        var p = this.shakePower * envelope;
+                        var impulse = new C.Vec3(
+                            (Math.random() - 0.5) * 4.5 * p,
+                            (Math.random() * 2.5 + 0.8) * p,
+                            (Math.random() - 0.5) * 4.5 * p
                         );
-                        v.scale(mag, v);
-                        offset = new window.CANNON.Vec3(
-                            (Math.random() - 0.5) * 0.9,
-                            (Math.random() - 0.5) * 0.5,
-                            (Math.random() - 0.5) * 0.9
-                        );
-                        body.applyImpulse(v, body.position.vadd(offset, new window.CANNON.Vec3()));
-                        body.angularVelocity.vadd(new window.CANNON.Vec3(
-                            (Math.random() - 0.5) * 13 * p,
-                            (Math.random() - 0.5) * 13 * p,
-                            (Math.random() - 0.5) * 13 * p
+                        body.applyImpulse(impulse, body.position);
+
+                        body.angularVelocity.vadd(new C.Vec3(
+                            (Math.random() - 0.5) * 16 * p,
+                            (Math.random() - 0.5) * 16 * p,
+                            (Math.random() - 0.5) * 16 * p
                         ), body.angularVelocity);
-                    }
-                } else if (elapsed - lastShuffle > 55) {
-                    // Gentle shuffle between thuds keeps the rattle continuous
-                    lastShuffle = elapsed;
-                    for (i = 0; i < 6; i++) {
-                        body = this.bodies[i];
-                        if (body.sleepState === 2) body.wakeUp();
-                        var mag2 = (0.5 + Math.random() * 0.7) * envelope;
-                        v = new window.CANNON.Vec3(
-                            (Math.random() - 0.5) * 3,
-                            Math.random() * 1.0 + 0.2,
-                            (Math.random() - 0.5) * 3
-                        );
-                        v.scale(mag2, v);
-                        offset = new window.CANNON.Vec3(
-                            (Math.random() - 0.5) * 0.6,
-                            (Math.random() - 0.5) * 0.4,
-                            (Math.random() - 0.5) * 0.6
-                        );
-                        body.applyImpulse(v, body.position.vadd(offset, new window.CANNON.Vec3()));
-                        body.angularVelocity.vadd(new window.CANNON.Vec3(
-                            (Math.random() - 0.5) * 4,
-                            (Math.random() - 0.5) * 4,
-                            (Math.random() - 0.5) * 4
-                        ), body.angularVelocity);
-                    }
-                }
-
-                // Clamp dice inside the cup
-                for (i = 0; i < 6; i++) {
-                    body = this.bodies[i];
-                    if (body.position.y > 3.6) {
-                        body.position.y = 3.6;
-                        body.velocity.y = Math.min(body.velocity.y, 0);
                     }
                 }
 
@@ -337,119 +301,98 @@ class DicePhysics {
     }
 
     _stopShake() {
-        // Quiet the dice and return the cup to neutral
-        for (var i = 0; i < 6; i++) {
-            var body = this.bodies[i];
-            body.velocity.setZero();
-            body.angularVelocity.setZero();
-            body.force.setZero();
-            body.torque.setZero();
-        }
-        this.cupBody.position.set(0, 2.1, 0);
+        // Seat cup firmly on board; dice continue tumbling naturally inside!
+        this.cupBody.position.set(0, 0, 0);
         this.cupBody.quaternion.set(0, 0, 0, 1);
-        if (this.boardBody) {
-            this.boardBody.position.set(0, -0.05, 0);
-            this.boardBody.quaternion.set(0, 0, 0, 1);
+        if (this.cupGroup) {
+            this.cupGroup.position.set(0, 0, 0);
+            this.cupGroup.quaternion.set(0, 0, 0, 1);
         }
-        this._syncCup();
+
+        if (window.soundManager) {
+            window.soundManager.playCupSlam(0.85);
+        }
     }
 
-    /** Authentic set-down reveal: board stays flat, the cup lifts straight up,
-     *  and the dice hop once so they visibly tumble and settle on the board.
-     *  Dice are clustered at the cup floor with random start orientations. */
-    async spill() {
-        if (!this.enabled) return;
-        var i, body;
-
-        // Open the visual cap before tipping
-        if (this.cupGroup && this.cupGroup.userData.topCapMesh) {
-            this.cupGroup.userData.topCapMesh.visible = false;
-        }
-        this.lidVisible = false;
-        // Remove the physics lid so dice can escape cleanly (re-added on reset)
-        if (this.lidBody && this.world) {
-            this.world.removeBody(this.lidBody);
-        }
-
-        // Cluster dice into a tight ring at the cup floor → coherent launch
-        for (i = 0; i < 6; i++) {
-            body = this.bodies[i];
-            body.velocity.setZero();
-            body.angularVelocity.setZero();
-            body.force.setZero();
-            body.torque.setZero();
-            var ang = (i / 6) * Math.PI * 2 + Math.random() * 0.5;
-            var rad = 0.8 + Math.random() * 0.9;
-            body.position.set(Math.cos(ang) * rad, this.END_Y + Math.random() * 0.2, Math.sin(ang) * rad);
-            // Random start orientation — NOT the identity quaternion. Every dice
-            // starting +Y-up (Itta) meant a weak tumble landed them all Itta.
-            // Random orientation guarantees varied faces even on low-power shakes.
-            body.quaternion.setFromEuler(
-                Math.random() * Math.PI * 2,
-                Math.random() * Math.PI * 2,
-                Math.random() * Math.PI * 2
-            );
-            body.wakeUp();
-        }
-
-        // Board stays level under the reveal
-        if (this.boardBody) {
-            this.boardBody.position.set(0, -0.05, 0);
-            this.boardBody.quaternion.set(0, 0, 0, 1);
-        }
-
-        // Authentic "set it down, lift the bucket" reveal: the board is flat,
-        // the cup rises STRAIGHT up (no tip), and each die gets one small hop
-        // as the cup lifts so they visibly tumble and settle on the board.
-        // Cameras: desktop (0,12,7) fov50, portrait mobile (0,14,8) fov55 —
-        // lifting to ~14 clears both, then the whole cup hides itself.
+    /**
+     * Wait until all 6 dice have naturally settled to rest.
+     * Simulation continues stepping naturally frame-by-frame.
+     */
+    waitForSettle(maxWaitMs = 5000) {
+        if (!this.enabled) return Promise.resolve();
+        var self = this;
         var start = performance.now();
-        var duration = 650;
-        var hopped = false;
+        var calmFrames = 0;
 
         return new Promise((resolve) => {
-            var tick = () => {
-                var t = Math.min((performance.now() - start) / duration, 1);
-                var eased = 1 - Math.pow(1 - t, 3);
+            var check = () => {
+                var now = performance.now();
+                self._step();
+                self._syncVisuals();
 
-                // Pop the dice up ~30% in, right as the cup rim starts clearing
-                if (!hopped && eased >= 0.3) {
-                    hopped = true;
-                    for (i = 0; i < 6; i++) {
-                        body = this.bodies[i];
-                        body.wakeUp();
-                        var p = this.spillPower;
-                        body.velocity.set(
-                            (Math.random() - 0.5) * 3 * p,
-                            (2.5 + Math.random() * 1.5) * p,
-                            (Math.random() - 0.5) * 3 * p
-                        );
-                        body.angularVelocity.set(
-                            (Math.random() - 0.5) * 8 * p,
-                            (Math.random() - 0.5) * 8 * p,
-                            (Math.random() - 0.5) * 8 * p
-                        );
+                var allCalm = true;
+                for (var i = 0; i < 6; i++) {
+                    var body = self.bodies[i];
+                    var vSq = body.velocity.lengthSquared();
+                    var wSq = body.angularVelocity.lengthSquared();
+                    if (vSq > 0.005 || wSq > 0.005) {
+                        allCalm = false;
+                        break;
                     }
                 }
 
-                // Straight lift: 2.2 → ~3.3 while clearing, then up out of frame
-                var y;
-                if (eased < 0.25) {
-                    y = 2.2 + (eased / 0.25) * 1.1;
+                if (allCalm) {
+                    calmFrames++;
                 } else {
-                    var riseT = (eased - 0.25) / 0.75;
-                    y = 3.3 + riseT * 10.7;
+                    calmFrames = 0;
                 }
-                this.cupBody.position.set(0, y, 0);
-                this.cupBody.quaternion.set(0, 0, 0, 1);
+
+                // Need 8 consecutive calm frames (~130ms) to ensure true rest
+                if (calmFrames >= 8 || now - start > maxWaitMs) {
+                    resolve();
+                } else {
+                    self.rafId = requestAnimationFrame(check);
+                }
+            };
+            check();
+        });
+    }
+
+    /**
+     * Lift the cup cleanly up to reveal the settled dice.
+     * Dice stay exactly where physics placed them.
+     */
+    liftCup(duration = 750, onReveal) {
+        var start = performance.now();
+        var startY = this.cupBody.position.y;
+        var endY = 9.5;
+        var revealTriggered = false;
+
+        if (window.soundManager) {
+            window.soundManager.playCupLift();
+        }
+
+        return new Promise((resolve) => {
+            var tick = () => {
+                var elapsed = performance.now() - start;
+                var progress = Math.min(elapsed / duration, 1);
+                var eased = 1 - Math.pow(1 - progress, 3);
+
+                var curY = startY + (endY - startY) * eased;
+                this.cupBody.position.set(0, curY, 0);
+
+                // Reveal trigger: when bottom rim clears dice height (>= 2.5)
+                if (!revealTriggered && curY >= 2.5) {
+                    revealTriggered = true;
+                    if (onReveal) onReveal();
+                }
 
                 this._step();
                 this._syncVisuals();
 
-                if (t < 1) {
+                if (progress < 1) {
                     this.rafId = requestAnimationFrame(tick);
                 } else {
-                    // Fully out of frame: hide the whole cup until next cover
                     if (this.cupGroup) this.cupGroup.visible = false;
                     resolve();
                 }
@@ -458,62 +401,29 @@ class DicePhysics {
         });
     }
 
-    /** Wait until all dice have come to rest (with a safety cap) */
-    waitForSettle() {
-        if (!this.enabled) return Promise.resolve();
-        var self = this;
-        var start = performance.now();
-
-        return new Promise((resolve) => {
-            var poll = () => {
-                var now = performance.now();
-                var allAsleep = true;
-                for (var i = 0; i < 6; i++) {
-                    var body = self.bodies[i];
-                    var stillMoving = body.velocity.lengthSquared() > 0.02 ||
-                        body.angularVelocity.lengthSquared() > 0.02;
-                    if (stillMoving || body.sleepState !== 2) {
-                        allAsleep = false;
-                        break;
-                    }
-                }
-                self._step();
-                self._syncVisuals();
-                if (allAsleep || now - start > 7000) {
-                    resolve();
-                } else {
-                    setTimeout(poll, 70);
-                }
-            };
-            setTimeout(poll, 200);
-        });
-    }
-
     /**
-     * Read the ACTUAL settled face of every die straight from the physics
-     * body quaternion. This is the source of truth — what the user sees IS
-     * the result. Returns [1-6] (symbol index + 1).
-     *
-     * BoxGeometry group -> material index -> symbol (identity mapping):
+     * Source of truth: Read the settled top face of each die directly from
+     * its rigid body quaternion.
+     * BoxGeometry materials:
      *   +X=1(Jhandi), -X=2(Burja), +Y=3(Itta), -Y=4(Paan), +Z=5(Chidi), -Z=6(Hukum)
-     * We transform each local face normal by the body quaternion and pick
-     * the face whose normal is closest to world-up (0,1,0).
      */
     getSettledResults() {
         if (!this.enabled) return null;
         var up = new THREE.Vector3(0, 1, 0);
         var normals = [
-            new THREE.Vector3(1, 0, 0),
-            new THREE.Vector3(-1, 0, 0),
-            new THREE.Vector3(0, 1, 0),
-            new THREE.Vector3(0, -1, 0),
-            new THREE.Vector3(0, 0, 1),
-            new THREE.Vector3(0, 0, -1)
+            new THREE.Vector3(1, 0, 0),  // +X -> face 0 -> id 1 (Jhandi)
+            new THREE.Vector3(-1, 0, 0), // -X -> face 1 -> id 2 (Burja)
+            new THREE.Vector3(0, 1, 0),  // +Y -> face 2 -> id 3 (Itta)
+            new THREE.Vector3(0, -1, 0), // -Y -> face 3 -> id 4 (Paan)
+            new THREE.Vector3(0, 0, 1),  // +Z -> face 4 -> id 5 (Chidi)
+            new THREE.Vector3(0, 0, -1)  // -Z -> face 5 -> id 6 (Hukum)
         ];
+
         var results = [];
         for (var i = 0; i < 6; i++) {
-            var mesh = this.diceMeshes[i].mesh;
-            var quat = mesh.quaternion;
+            var body = this.bodies[i];
+            var quat = new THREE.Quaternion(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w);
+
             var bestFace = 0;
             var bestDot = -Infinity;
             for (var f = 0; f < 6; f++) {
@@ -529,110 +439,30 @@ class DicePhysics {
         return results;
     }
 
-    /** Snap every die to its exact grid position + rotation result (quick 140ms tween) */
-    snapToResults(results) {
-        if (!this.enabled) return Promise.resolve();
-        var self = this;
-        var start = performance.now();
-        var duration = 140;
-
-        // Stop dice bodies moving; keep them attached to their tweens
-        for (var i = 0; i < 6; i++) {
-            var body = self.bodies[i];
-            body.velocity.setZero();
-            body.angularVelocity.setZero();
-            body.wakeUp();
-        }
-
-        var snapFrom = [];
-        for (var j = 0; j < 6; j++) {
-            var mesh = self.diceMeshes[j].mesh;
-            snapFrom.push({
-                pos: mesh.position.clone(),
-                quat: mesh.quaternion.clone()
-            });
-        }
-
-        return new Promise((resolve) => {
-            var tick = () => {
-                var t = Math.min((performance.now() - start) / duration, 1);
-                var eased = 1 - Math.pow(1 - t, 3);
-
-                for (var i = 0; i < 6; i++) {
-                    var mesh = self.diceMeshes[i].mesh;
-                    var target = self.GRID[i];
-                    var rot = self.FACE_ROTATION[results[i]] || [0, 0, 0];
-
-                    mesh.position.lerpVectors(snapFrom[i].pos, new THREE.Vector3(target.x, self.END_Y, target.z), eased);
-                    var targetQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0], rot[1], rot[2]));
-                    mesh.quaternion.slerpQuaternions(snapFrom[i].quat, targetQuat, eased);
-
-                    var body = self.bodies[i];
-                    body.position.copy(mesh.position);
-                    body.quaternion.copy(mesh.quaternion);
-                }
-
-                if (t < 1) {
-                    this.rafId = requestAnimationFrame(tick);
-                } else {
-                    resolve();
-                }
-            };
-            tick();
-        });
-    }
-
-    /** Stop the simulation loop */
     stop() {
         this.active = false;
         if (this.rafId) {
             cancelAnimationFrame(this.rafId);
             this.rafId = null;
         }
-        if (this.world) {
-            for (var i = 0; i < 6; i++) {
-                var body = this.bodies[i];
-                body.velocity.setZero();
-                body.angularVelocity.setZero();
-            }
-        }
     }
 
-    // ------------------------------------------------------------------
-
     _step() {
-        var dt = Math.min(this.clock.getDelta(), 0.05);
-        this.world.step(1 / 60, dt, 8);
+        var dt = Math.min(this.clock.getDelta(), 0.033);
+        this.world.step(1 / 60, dt, 6);
     }
 
     _syncVisuals() {
         for (var i = 0; i < 6; i++) {
             var body = this.bodies[i];
             var mesh = this.diceMeshes[i].mesh;
-            if (mesh.visible) {
-                mesh.position.copy(body.position);
-                mesh.quaternion.copy(body.quaternion);
-            }
+            mesh.position.copy(body.position);
+            mesh.quaternion.copy(body.quaternion);
         }
-        this._syncCup();
-        this._syncBoard();
-    }
-
-    _syncCup() {
-        if (!this.cupGroup || !this.cupBody) return;
-        // Cup mesh base sits at y=0; cylinder center at y=2.1
-        this.cupGroup.position.set(
-            this.cupBody.position.x,
-            this.cupBody.position.y - 2.1,
-            this.cupBody.position.z
-        );
-        this.cupGroup.quaternion.copy(this.cupBody.quaternion);
-    }
-
-    _syncBoard() {
-        if (!this.boardGroup || !this.boardBody) return;
-        this.boardGroup.position.copy(this.boardBody.position);
-        this.boardGroup.quaternion.copy(this.boardBody.quaternion);
+        if (this.cupGroup && this.cupBody) {
+            this.cupGroup.position.copy(this.cupBody.position);
+            this.cupGroup.quaternion.copy(this.cupBody.quaternion);
+        }
     }
 }
 

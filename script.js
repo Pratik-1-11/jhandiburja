@@ -248,17 +248,16 @@ function init3DGame() {
             physicsReady = true;
             try {
                 var physics = new window.DicePhysics(sceneManager.scene, diceFactory.diceMeshes, diceCup.cupGroup, {
-                    shakePower: 1.35,   // harder cup thuds / more spin
-                    spillPower: 1.25,   // stronger fling + tumble on release
+                    shakePower: 1.25,
                     boardGroup: diceCup.boardGroup
                 });
                 if (physics.init()) {
                     physics.onRattle = function(intensity) {
                         if (gameState.vibrationEnabled && navigator.vibrate) {
-                            navigator.vibrate(Math.round(10 + intensity * 30));
+                            navigator.vibrate(Math.round(10 + intensity * 25));
                         }
                         if (sceneManager && sceneManager.addCameraShake) {
-                            sceneManager.addCameraShake(0.04 + intensity * 0.22);
+                            sceneManager.addCameraShake(0.03 + intensity * 0.18);
                         }
                     };
                     diceAnimation.attachPhysics(physics);
@@ -299,8 +298,13 @@ function initGame() {
 }
 
 function initAudio() {
-    audio.diceRoll.load();
-    audio.diceRoll.volume = 0.5;
+    if (window.soundManager) {
+        window.soundManager.setEnabled(gameState.soundEnabled);
+    }
+    if (audio.diceRoll) {
+        audio.diceRoll.load();
+        audio.diceRoll.volume = 0.3;
+    }
 }
 
 function initSymbolCards() {
@@ -549,18 +553,9 @@ async function rollDice() {
     hideResultBanner();
     updateUI();
 
-    // Play dice roll sound
-    if (gameState.soundEnabled) {
-        try {
-            audio.diceRoll.pause();
-            audio.diceRoll.currentTime = 0;
-            audio.diceRoll.loop = false;
-            audio.diceRoll.play().catch(function(error) {
-                console.log('Audio play failed:', error);
-            });
-        } catch (e) {
-            console.error('Error playing sound:', e);
-        }
+    // Unlock Web Audio context
+    if (window.soundManager) {
+        window.soundManager.unlock();
     }
 
     addLogMessage('Shaking dice in the cup...');
@@ -679,6 +674,11 @@ function calculateWinnings() {
     // Show result banner
     showResultBanner(totalWon, winningSymbols);
 
+    if (totalWon > 0 && window.soundManager) {
+        var isJackpotWin = winningSymbols.some(function(w) { return w.isJackpot; });
+        window.soundManager.playWin(isJackpotWin);
+    }
+
 
 
     updateWinningsDisplay(winningSymbols);
@@ -789,6 +789,9 @@ function toggleMenu(show) {
 
 function toggleSound() {
     gameState.soundEnabled = !gameState.soundEnabled;
+    if (window.soundManager) {
+        window.soundManager.setEnabled(gameState.soundEnabled);
+    }
     elements.soundToggle.textContent = gameState.soundEnabled ? currentStrings().soundOn : currentStrings().soundOff;
     addLogMessage('Sound ' + (gameState.soundEnabled ? 'enabled' : 'disabled'));
 }

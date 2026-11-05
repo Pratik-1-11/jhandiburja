@@ -246,7 +246,7 @@
             <h2>How to Play</h2>
             <div class="modal-body">
                 <div id="rules-body-en">
-                    <p><strong>Jhandi Burja</strong> is a traditional Nepali dice game played with three dice.</p>
+                    <p><strong>Jhandi Burja</strong> is a traditional Nepali dice game played with six dice.</p>
                     <p>Each die has six symbols:</p>
                     <ul>
                         <li><strong>Jhandi</strong> (flag)</li>
@@ -260,26 +260,26 @@
                     <ul>
                         <li>Tap a card to place a bet of your chip value (use + / - to change it).</li>
                         <li>Tap <strong>&ldquo;Place Bet&rdquo;</strong> or hold &amp; drag the table to shake and roll the dice.</li>
-                        <li>If two or three dice show your symbol, you win: 2 same &rarr; 2&times; payout, 3 same &rarr; 5&times; payout.</li>
+                        <li>If two or more dice show your symbol, you win: 2 matching &rarr; 3&times; payout (Bet &times; 3), up to 6 matching JACKPOT &rarr; 7&times; payout.</li>
                     </ul>
                     <p class="modal-note">Virtual chips only - no real money is involved. Balance resets when it runs out.</p>
                 </div>
                 <div id="rules-body-ne" style="display:none">
-                    <p><strong>जाँड हाने</strong> तीन पासाहरूले खेलिने परम्परागत नेपाली खेल हो।</p>
+                    <p><strong>जान्डी बुर्जा</strong> छ वटा पासाहरूले खेलिने परम्परागत नेपाली खेल हो।</p>
                     <p>प्रत्येक पासामा छ वटा चिन्हहरू छन्:</p>
                     <ul>
-                        <li><strong>जाँडे</strong></li>
-                        <li><strong>बर्जा</strong></li>
-                        <li><strong>इट्टा</strong></li>
-                        <li><strong>पान</strong></li>
-                        <li><strong>चिड़ी</strong></li>
-                        <li><strong>हुकुम</strong></li>
+                        <li><strong>झन्डा (Jhandi)</strong></li>
+                        <li><strong>बुर्जा (Burja)</strong></li>
+                        <li><strong>इट्टा (Itta)</strong></li>
+                        <li><strong>पान (Paan)</strong></li>
+                        <li><strong>चिडी (Chidi)</strong></li>
+                        <li><strong>हुकुम (Hukum)</strong></li>
                     </ul>
                     <p><strong>कसरी खेल्ने:</strong></p>
                     <ul>
-                        <li>दाँव लगाउनका लागि कार्डमा ट्याप गर्नुहोस् (रकम + / − ले बदल्नुहोस्)।</li>
-                        <li><strong>&ldquo;दाँव राख&rdquo;</strong> थिच्नुहोस् वा टेबल समातेर हल्लाउनुहोस्।</li>
-                        <li>तपाईंको चिन्ह २ वा ३ पासामा आए, तपाईं जित्नुहुन्छ: २ समान &times २, ३ समान &times ५।</li>
+                        <li>दाउ लगाउनका लागि कार्डमा ट्याप गर्नुहोस् (रकम + / − ले बदल्नुहोस्)।</li>
+                        <li><strong>&ldquo;दाउ लगाउनुहोस्&rdquo;</strong> थिच्नुहोस् वा टेबल समातेर हल्लाउनुहोस्।</li>
+                        <li>तपाईंको चिन्ह २ वा सोभन्दा बढी पासामा आए, तपाईं जित्नुहुन्छ: २ समान &times; ३, ६ वटै समान भए ज्याकपट &times; ७!</li>
                     </ul>
                     <p class="modal-note">भर्चुअल चिपहरू मात्र - कुनै वास्तविक पैसा समावेश छैन।</p>
                 </div>
@@ -300,6 +300,7 @@
     </div>
 
     <script src="vendor/cannon-es.global.js"></script>
+    <script src="sound-manager.js"></script>
     <script src="three-scene.js"></script>
     <script src="dice-factory.js"></script>
     <script src="dice-cup.js"></script>

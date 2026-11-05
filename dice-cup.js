@@ -1,6 +1,7 @@
 /**
- * 3D Dice Cup / Bucket for Jhandi Burja
- * Covers dice, shakes, then lifts to reveal — like the real game
+ * 3D Dice Cup / Bucket (Khorka) for Jhandi Burja
+ * Real hollow wooden bucket: covers dice, physically agitates them during shaking,
+ * and lifts smoothly to reveal the settled dice on the board.
  */
 
 class DiceCup {
@@ -11,135 +12,141 @@ class DiceCup {
         this.cupGroup = null;
         this.boardGroup = null;
         this.covering = false;
+
+        // Cup geometric specs
+        this.outerBottomRadius = 3.0;
+        this.innerBottomRadius = 2.65;
+        this.outerTopRadius = 2.4;
+        this.innerTopRadius = 2.05;
+        this.height = 4.8;
     }
 
     build() {
         this.cupGroup = new THREE.Group();
 
-        // Truncated cone (bowl/cup shape) — wider at bottom, narrower at top
-        // Built as lathe from profile curve
+        const segments = 36;
         const points = [];
-        const segments = 32;
-        const bottomRadius = 5.0;
-        const topRadius = 3.2;
-        const height = 4.2;
 
-        // Cup wall (outside)
+        // Outer wall profile from y=0 up to y=height
         for (let i = 0; i <= segments; i++) {
             const t = i / segments;
-            const r = bottomRadius + (topRadius - bottomRadius) * t;
-            points.push(new THREE.Vector2(r, t * height));
+            const r = this.outerBottomRadius + (this.outerTopRadius - this.outerBottomRadius) * t;
+            points.push(new THREE.Vector2(r, t * this.height));
         }
 
-        // Cup lip at top
-        points.push(new THREE.Vector2(topRadius + 0.15, height));
-        points.push(new THREE.Vector2(topRadius + 0.15, height + 0.2));
-        points.push(new THREE.Vector2(topRadius - 0.1, height + 0.2));
+        // Top closed rim curve
+        points.push(new THREE.Vector2(this.outerTopRadius - 0.08, this.height + 0.08));
+        points.push(new THREE.Vector2(this.innerTopRadius + 0.08, this.height + 0.08));
+        points.push(new THREE.Vector2(this.innerTopRadius, this.height));
 
-        // Inside wall (going back down) for hollow look
-        const innerTopRadius = topRadius - 0.25;
-        const innerBottomRadius = bottomRadius - 0.3;
-        points.push(new THREE.Vector2(innerTopRadius, height));
-
+        // Inner hollow wall profile going back down to y=0
         for (let i = segments; i >= 0; i--) {
             const t = i / segments;
-            const r = innerBottomRadius + (innerTopRadius - innerBottomRadius) * t;
-            points.push(new THREE.Vector2(r, t * height + 0.25));
+            const r = this.innerBottomRadius + (this.innerTopRadius - this.innerBottomRadius) * t;
+            points.push(new THREE.Vector2(r, t * this.height));
         }
 
+        // Bottom rim edge (connecting inner wall to outer wall at y=0)
+        points.push(new THREE.Vector2(this.outerBottomRadius, 0));
+
         const cupGeometry = new THREE.LatheGeometry(points, 48);
+        cupGeometry.computeVertexNormals();
+
+        // Authentic rich hardwood material
         const cupMaterial = new THREE.MeshStandardMaterial({
-            color: 0x8B4513,      // Dark brown / wooden bowl
-            roughness: 0.35,
-            metalness: 0.1,
-            side: THREE.DoubleSide,
-            transparent: false
+            color: 0x542911,      // Deep warm walnut / teak
+            roughness: 0.38,
+            metalness: 0.05,
+            side: THREE.DoubleSide
         });
 
         this.cupMesh = new THREE.Mesh(cupGeometry, cupMaterial);
         this.cupMesh.castShadow = true;
         this.cupMesh.receiveShadow = true;
 
-        // Bottom cap — seals the cup bottom so dice can't be seen from below
-        const bottomCapGeometry = new THREE.CircleGeometry(bottomRadius - 0.05, 48);
-        const bottomCapMesh = new THREE.Mesh(bottomCapGeometry, cupMaterial);
-        bottomCapMesh.rotation.x = Math.PI / 2;
-        bottomCapMesh.position.y = 0.1;
-        this.cupMesh.add(bottomCapMesh);
-
-        // Top cap — seals the cup so dice are completely hidden from camera view
-        const capGeometry = new THREE.CircleGeometry(topRadius - 0.05, 48);
+        // Top closed cap (permanently seals the top of the inverted bucket)
+        const capGeometry = new THREE.CircleGeometry(this.outerTopRadius, 48);
         const capMaterial = new THREE.MeshStandardMaterial({
-            color: 0x8B4513,
-            roughness: 0.35,
-            metalness: 0.1,
+            color: 0x46220E,
+            roughness: 0.45,
+            metalness: 0.04,
             side: THREE.DoubleSide
         });
         const capMesh = new THREE.Mesh(capGeometry, capMaterial);
         capMesh.rotation.x = -Math.PI / 2;
-        capMesh.position.y = height + 0.15;
+        capMesh.position.y = this.height + 0.04;
+        capMesh.castShadow = true;
+        capMesh.receiveShadow = true;
         this.cupMesh.add(capMesh);
         this.topCapMesh = capMesh;
 
-        // Make the cap discoverable by DicePhysics.spill() which hides it on release
-        this.cupGroup.userData.topCapMesh = capMesh;
-
-        // Decorative rim ring
-        const rimGeometry = new THREE.TorusGeometry(topRadius + 0.07, 0.12, 12, 48);
-        const rimMaterial = new THREE.MeshStandardMaterial({
-            color: 0xD4A76A,
-            roughness: 0.25,
-            metalness: 0.4
+        // Brass accent rings for handcrafted traditional aesthetic
+        const brassMaterial = new THREE.MeshStandardMaterial({
+            color: 0xD4AF37,
+            roughness: 0.28,
+            metalness: 0.75
         });
-        const rimMesh = new THREE.Mesh(rimGeometry, rimMaterial);
-        rimMesh.position.y = height + 0.1;
-        rimMesh.rotation.x = Math.PI / 2;
-        this.cupMesh.add(rimMesh);
+
+        // Bottom rim brass band
+        const bottomRimGeo = new THREE.TorusGeometry(this.outerBottomRadius + 0.02, 0.07, 12, 48);
+        const bottomRim = new THREE.Mesh(bottomRimGeo, brassMaterial);
+        bottomRim.rotation.x = Math.PI / 2;
+        bottomRim.position.y = 0.12;
+        this.cupMesh.add(bottomRim);
+
+        // Top rim brass band
+        const topRimGeo = new THREE.TorusGeometry(this.outerTopRadius + 0.02, 0.06, 12, 48);
+        const topRim = new THREE.Mesh(topRimGeo, brassMaterial);
+        topRim.rotation.x = Math.PI / 2;
+        topRim.position.y = this.height - 0.05;
+        this.cupMesh.add(topRim);
+
+        // Center brass decorative band
+        const midRimGeo = new THREE.TorusGeometry((this.outerBottomRadius + this.outerTopRadius) * 0.5 + 0.02, 0.05, 12, 48);
+        const midRim = new THREE.Mesh(midRimGeo, brassMaterial);
+        midRim.rotation.x = Math.PI / 2;
+        midRim.position.y = this.height * 0.5;
+        this.cupMesh.add(midRim);
 
         this.cupGroup.add(this.cupMesh);
 
-        // Square plywood board the dice land on. Separate group on purpose:
-        // it must stay visible after the cup is lifted away in the reveal.
+        // Square wooden gaming board (Plywood / Sal wood)
         this.boardGroup = new THREE.Group();
+        const boardSize = 10.0;
+        const boardThickness = 0.12;
 
-        const boardSize = 12.6;
-        const boardHalf = boardSize / 2;
-        const boardThickness = 0.1;
-
-        const boardMat = new THREE.MeshStandardMaterial({
-            color: 0xC8A15A,
-            roughness: 0.75,
-            metalness: 0.05,
-            side: THREE.DoubleSide
+        const boardMaterial = new THREE.MeshStandardMaterial({
+            color: 0xC19A5B, // Rich golden-brown fine wood
+            roughness: 0.7,
+            metalness: 0.04
         });
         const boardMesh = new THREE.Mesh(
             new THREE.BoxGeometry(boardSize, boardThickness, boardSize),
-            boardMat
+            boardMaterial
         );
-        boardMesh.castShadow = false;
+        // Top of board is flush with y = 0
+        boardMesh.position.y = -boardThickness / 2;
         boardMesh.receiveShadow = true;
-        // Top face near y=0 (matches the physics board top), raised just off the felt
-        boardMesh.position.y = 0.03;
         this.boardGroup.add(boardMesh);
 
-        // Thin darker rim so it reads as a wooden board edge
-        const rimMat = new THREE.MeshStandardMaterial({
-            color: 0x8B6B3D,
-            roughness: 0.8,
-            metalness: 0
+        // Darker raised wooden border around board
+        const borderMaterial = new THREE.MeshStandardMaterial({
+            color: 0x5C381E,
+            roughness: 0.5,
+            metalness: 0.1
         });
-        const boardRimMesh = new THREE.Mesh(
-            new THREE.BoxGeometry(boardSize + 0.14, 0.04, boardSize + 0.14),
-            rimMat
+        const borderMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(boardSize + 0.28, 0.18, boardSize + 0.28),
+            borderMaterial
         );
-        boardRimMesh.position.y = 0;
-        this.boardGroup.add(boardRimMesh);
+        borderMesh.position.y = -0.06;
+        borderMesh.receiveShadow = true;
+        this.boardGroup.add(borderMesh);
 
         this.scene.add(this.boardGroup);
 
-        // Position cup centered over dice area (y=0 means cup sits on ground, centered over dice)
+        // Position cup sitting on board at y=0, covering dice
         this.cupGroup.position.set(0, 0, 0);
-
         this.scene.add(this.cupGroup);
     }
 
@@ -148,91 +155,94 @@ class DiceCup {
         this.covering = true;
         this.cupGroup.visible = true;
         this.cupGroup.position.set(0, 0, 0);
+        this.cupGroup.quaternion.set(0, 0, 0, 1);
         this.cupMesh.visible = true;
         if (this.topCapMesh) this.topCapMesh.visible = true;
     }
 
-    /** Show/hide the sealed top cap (physics hides it when it spills the dice) */
-    setTopVisible(visible) {
-        if (this.topCapMesh) this.topCapMesh.visible = visible;
-    }
-
-    /** Drive the cup transform straight from a physics body (position minus 2.1 = rest) */
+    /** Drive the cup transform directly from physics body */
     applyPhysicsPose(body) {
         if (!body) return;
-        this.cupGroup.position.set(body.position.x, body.position.y - 2.1, body.position.z);
+        this.cupGroup.position.copy(body.position);
         this.cupGroup.quaternion.copy(body.quaternion);
     }
 
-    /** Pose the cup to mimic the physics shake (phase 0..1, intensity 0..1) */
-    setShakePose(phase, intensity) {
-        const lift = Math.sin(Math.min(phase, 1) * Math.PI);
-        this.cupGroup.position.y = lift * 1.6 * intensity;
-        this.cupGroup.position.x = Math.cos(phase * Math.PI * 6) * 0.2 * intensity;
-        this.cupGroup.rotation.z = Math.sin(phase * Math.PI * 5) * 0.05 * intensity;
-    }
-
-    /** Lift cup up (with optional callback) */
-    liftCup(duration = 800, onComplete) {
-        const startY = 0;
-        const endY = 8;
+    /** Lift cup up to reveal dice */
+    liftCup(duration = 750, onReveal, onComplete) {
+        const startY = this.cupGroup.position.y;
+        const endY = 9.5;
         const startTime = performance.now();
+        let revealTriggered = false;
+
+        if (window.soundManager) {
+            window.soundManager.playCupLift();
+        }
 
         const animate = () => {
             const elapsed = performance.now() - startTime;
             const progress = Math.min(elapsed / duration, 1);
-            // Ease out cubic
+            // Smooth ease out cubic
             const eased = 1 - Math.pow(1 - progress, 3);
 
             this.cupGroup.position.y = startY + (endY - startY) * eased;
 
+            // When bottom rim has cleared dice height (~2.5), trigger reveal
+            if (!revealTriggered && this.cupGroup.position.y >= 2.5) {
+                revealTriggered = true;
+                if (onReveal) onReveal();
+            }
+
             if (progress < 1) {
                 requestAnimationFrame(animate);
             } else {
-                this.cupMesh.visible = false;
+                this.cupGroup.visible = false;
                 this.cupGroup.position.y = 0;
                 if (onComplete) onComplete();
             }
         };
-        animate();
+        requestAnimationFrame(animate);
     }
 
-    /** Shake animation (called repeatedly while dice are tumbling hidden) */
-    shake(duration, intensity, onComplete) {
+    /** Scripted shake fallback (when physics is inactive) */
+    shake(duration = 1000, intensity = 1.0, onComplete) {
         const startTime = performance.now();
         const startY = 0;
-        const shakeOffset = 0.15;
-        const vibrateX = 0.2;
+        let lastClack = 0;
 
         const animate = () => {
             const elapsed = performance.now() - startTime;
             const progress = Math.min(elapsed / duration, 1);
-
-            // Shake intensity ramps up then down
             const envelope = Math.sin(progress * Math.PI);
 
-            const yJitter = Math.sin(elapsed * 0.03) * shakeOffset * envelope * intensity;
-            const xJitter = Math.cos(elapsed * 0.025) * vibrateX * envelope * intensity;
-            const rotJitter = Math.sin(elapsed * 0.04) * 0.03 * envelope * intensity;
+            const yJitter = Math.abs(Math.sin(elapsed * 0.028)) * 0.45 * envelope * intensity;
+            const xJitter = Math.cos(elapsed * 0.035) * 0.35 * envelope * intensity;
+            const zJitter = Math.sin(elapsed * 0.032) * 0.3 * envelope * intensity;
+            const rotZ = Math.sin(elapsed * 0.04) * 0.06 * envelope * intensity;
+            const rotX = Math.cos(elapsed * 0.038) * 0.05 * envelope * intensity;
 
-            this.cupGroup.position.y = startY + yJitter;
-            this.cupGroup.position.x = xJitter;
-            this.cupMesh.rotation.z = rotJitter;
+            this.cupGroup.position.set(xJitter, startY + yJitter, zJitter);
+            this.cupGroup.rotation.set(rotX, 0, rotZ);
+
+            if (elapsed - lastClack > 110 && window.soundManager) {
+                lastClack = elapsed;
+                window.soundManager.playDieCupImpact(0.5 * envelope);
+            }
 
             if (progress < 1) {
                 requestAnimationFrame(animate);
             } else {
-                // Reset
-                this.cupGroup.position.y = startY;
-                this.cupGroup.position.x = 0;
-                this.cupMesh.rotation.z = 0;
+                this.cupGroup.position.set(0, startY, 0);
+                this.cupGroup.rotation.set(0, 0, 0);
+                if (window.soundManager) {
+                    window.soundManager.playCupSlam(0.8);
+                }
                 if (onComplete) onComplete();
             }
         };
-        animate();
+        requestAnimationFrame(animate);
     }
 
     hide() {
-        this.cupMesh.visible = false;
+        this.cupGroup.visible = false;
     }
 }

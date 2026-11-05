@@ -1,6 +1,6 @@
 /**
  * Three.js Scene Manager for Jhandi Burja 3D Dice
- * Handles 3D rendering, camera, lighting, and render loop
+ * Handles 3D rendering, camera rig, calibrated lighting, shadows, and render loop
  */
 
 class SceneManager {
@@ -23,7 +23,7 @@ class SceneManager {
 
     init() {
         this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color(0x1a1a2e);
+        this.scene.background = new THREE.Color(0x0e111a);
 
         this.setupCamera();
         this.setupRenderer();
@@ -38,29 +38,40 @@ class SceneManager {
     setupCamera() {
         this.cameraRig = {
             target: new THREE.Vector3(0, 0, 0),
-            offset: new THREE.Vector3(0, 12, 7),
-            current: new THREE.Vector3(0, 12, 7),
-            fov: 50
+            offset: new THREE.Vector3(0, 12.0, 7.0),
+            current: new THREE.Vector3(0, 12.0, 7.0),
+            fov: 48
         };
-        this.camera = new THREE.PerspectiveCamera(this.cameraRig.fov, 1, 0.1, 100);
+        this.camera = new THREE.PerspectiveCamera(this.cameraRig.fov, 16 / 10, 0.1, 100);
         this.applyCameraFraming();
     }
 
-    /** Frame the table according to container width (smaller screens pull back + widen FOV) */
+    /** Frame the table according to container width and aspect ratio */
     applyCameraFraming() {
         const container = this.canvas.parentElement;
-        if (!container || !this.cameraRig) return;
-        const width = container.clientWidth;
-        if (width < 600) {
-            this.cameraRig.offset.set(0, 14, 8);
-            this.cameraRig.fov = 55;
-        } else if (width < 1024) {
-            this.cameraRig.offset.set(0, 13, 7.5);
-            this.cameraRig.fov = 52;
-        } else {
-            this.cameraRig.offset.set(0, 12, 7);
+        if (!container || !this.cameraRig || !this.camera) return;
+
+        const width = container.clientWidth || 800;
+        const height = container.clientHeight || 500;
+        const aspect = width / height;
+
+        this.camera.aspect = aspect;
+
+        if (aspect < 1.15) {
+            // Mobile portrait: pull back and raise angle for complete visibility
+            this.cameraRig.offset.set(0, 15.5, 9.2);
+            this.cameraRig.fov = 54;
+        } else if (aspect < 1.5) {
+            // Tablet / intermediate
+            this.cameraRig.offset.set(0, 13.5, 8.0);
             this.cameraRig.fov = 50;
+        } else {
+            // Desktop landscape
+            this.cameraRig.offset.set(0, 12.0, 7.0);
+            this.cameraRig.fov = 48;
         }
+
+        this.camera.fov = this.cameraRig.fov;
         this.cameraRig.current.copy(this.cameraRig.offset);
         this.camera.position.copy(this.cameraRig.current);
         this.camera.lookAt(this.cameraRig.target);
@@ -68,21 +79,21 @@ class SceneManager {
         this.cameraShakeActive = 0;
     }
 
-    /** Smoothly chase the rig target (used when the table is animated) */
+    /** Smoothly chase the rig target with delta-time lerp */
     updateCameraRig(dt) {
-        if (!this.cameraRig) return;
-        const lerp = Math.min(1, dt * 6);
-        this.cameraRig.current.lerp(this.cameraRig.offset, lerp);
+        if (!this.cameraRig || !this.camera) return;
+        const lerpFactor = Math.min(1, dt * 6);
+        this.cameraRig.current.lerp(this.cameraRig.offset, lerpFactor);
 
-        // Impact shake: decaying jitter around the rig pose (~0.35s tail)
+        // Impact shake: decaying jitter around the rig pose
         if (this.cameraShakeActive > 0.001) {
             const amp = this.cameraShakeActive;
             this.camera.position.set(
-                this.cameraRig.current.x + (Math.random() - 0.5) * 0.5 * amp,
-                this.cameraRig.current.y + (Math.random() - 0.5) * 0.5 * amp,
+                this.cameraRig.current.x + (Math.random() - 0.5) * 0.45 * amp,
+                this.cameraRig.current.y + (Math.random() - 0.5) * 0.35 * amp,
                 this.cameraRig.current.z + (Math.random() - 0.5) * 0.3 * amp
             );
-            this.cameraShakeActive *= Math.exp(-9 * dt);
+            this.cameraShakeActive *= Math.exp(-9.5 * dt);
         } else {
             this.cameraShakeActive = 0;
             this.camera.position.copy(this.cameraRig.current);
@@ -100,74 +111,94 @@ class SceneManager {
         this.renderer = new THREE.WebGLRenderer({
             canvas: this.canvas,
             antialias: true,
-            alpha: false
+            alpha: false,
+            powerPreference: 'high-performance'
         });
-        this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight);
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        const width = this.canvas.clientWidth || 800;
+        const height = this.canvas.clientHeight || 500;
+        this.renderer.setSize(width, height, false);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.renderer.outputEncoding = THREE.sRGBEncoding;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 0.1;
+        // Calibrated exposure for vibrant, high-fidelity lighting (was 0.1 which made it pitch black)
+        this.renderer.toneMappingExposure = 1.05;
     }
 
     setupLighting() {
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        // Soft ambient illumination
+        const ambientLight = new THREE.AmbientLight(0xf2f5fa, 0.55);
         this.scene.add(ambientLight);
 
-        const mainLight = new THREE.DirectionalLight(0xffffff, 1.1);
-        mainLight.position.set(5, 10, 5);
+        // Warm directional key light with crisp contact shadows
+        const mainLight = new THREE.DirectionalLight(0xfffaed, 1.25);
+        mainLight.position.set(5.5, 12, 5.5);
         mainLight.castShadow = true;
         mainLight.shadow.mapSize.width = 2048;
         mainLight.shadow.mapSize.height = 2048;
         mainLight.shadow.camera.near = 0.5;
-        mainLight.shadow.camera.far = 50;
-        mainLight.shadow.camera.left = -10;
-        mainLight.shadow.camera.right = 10;
-        mainLight.shadow.camera.top = 10;
-        mainLight.shadow.camera.bottom = -10;
-        mainLight.shadow.bias = -0.0001;
+        mainLight.shadow.camera.far = 40;
+        mainLight.shadow.camera.left = -9;
+        mainLight.shadow.camera.right = 9;
+        mainLight.shadow.camera.top = 9;
+        mainLight.shadow.camera.bottom = -9;
+        mainLight.shadow.bias = -0.00015;
         this.scene.add(mainLight);
 
-        const fillLight = new THREE.DirectionalLight(0x8888ff, 0.3);
-        fillLight.position.set(-5, 5, -5);
+        // Cool fill light to soften shadows
+        const fillLight = new THREE.DirectionalLight(0x8fa8d0, 0.35);
+        fillLight.position.set(-6, 8, -5);
         this.scene.add(fillLight);
 
-        const topLight = new THREE.PointLight(0xffffee, 0.5, 20);
-        topLight.position.set(0, 6, 0);
+        // Overhead warm accent light focused on dice action area
+        const topLight = new THREE.PointLight(0xffeedd, 0.45, 20);
+        topLight.position.set(0, 7.5, 0);
         this.scene.add(topLight);
     }
 
     createTable() {
         this.tableGroup = new THREE.Group();
-        const tableWidth = 13;
-        const tableDepth = 10;
+        const tableWidth = 13.5;
+        const tableDepth = 11.0;
 
+        // Procedural fine casino felt texture
         const canvas = document.createElement('canvas');
         canvas.width = 512;
         canvas.height = 512;
         const ctx = canvas.getContext('2d');
 
-        const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 360);
-        gradient.addColorStop(0, '#f5f0e6');
-        gradient.addColorStop(0.5, '#e3d9c8');
-        gradient.addColorStop(1, '#cbbfa8');
+        // Casino green radial gradient
+        const gradient = ctx.createRadialGradient(256, 256, 10, 256, 256, 360);
+        gradient.addColorStop(0, '#1c5d25');
+        gradient.addColorStop(0.6, '#13471b');
+        gradient.addColorStop(1, '#0c2e11');
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, 512, 512);
 
-        ctx.strokeStyle = 'rgba(120, 100, 80, 0.12)';
+        // Micro weave fibers
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
         ctx.lineWidth = 1;
-        for (let i = 0; i < 512; i += 4) {
+        for (let i = 0; i < 512; i += 3) {
             ctx.beginPath();
-            ctx.moveTo(0, i + Math.sin(i * 0.05) * 2);
-            ctx.lineTo(512, i + Math.sin(i * 0.05 + 1) * 2);
+            ctx.moveTo(0, i);
+            ctx.lineTo(512, i);
+            ctx.stroke();
+        }
+        for (let j = 0; j < 512; j += 3) {
+            ctx.beginPath();
+            ctx.moveTo(j, 0);
+            ctx.lineTo(j, 512);
             ctx.stroke();
         }
 
-        ctx.strokeStyle = 'rgba(150, 130, 110, 0.25)';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(30, 30, 452, 452);
-        ctx.strokeRect(20, 20, 472, 472);
+        // Gold border inlays
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.25)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(28, 28, 456, 456);
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.12)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(18, 18, 476, 476);
 
         const tableTexture = new THREE.CanvasTexture(canvas);
         tableTexture.wrapS = THREE.RepeatWrapping;
@@ -177,51 +208,40 @@ class SceneManager {
         const tableGeometry = new THREE.PlaneGeometry(tableWidth, tableDepth);
         const tableMaterial = new THREE.MeshStandardMaterial({
             map: tableTexture,
-            roughness: 0.8,
-            metalness: 0.1,
-            color: 0xe8e0d2
+            roughness: 0.85,
+            metalness: 0.05
         });
 
         this.tableMesh = new THREE.Mesh(tableGeometry, tableMaterial);
         this.tableMesh.rotation.x = -Math.PI / 2;
-        this.tableMesh.position.y = 0;
+        this.tableMesh.position.y = -0.01;
         this.tableMesh.receiveShadow = true;
         this.tableGroup.add(this.tableMesh);
 
-        const borderGeometry = new THREE.BoxGeometry(tableWidth + 0.3, 0.15, tableDepth + 0.3);
-        const borderMaterial = new THREE.MeshStandardMaterial({
-            color: 0xd8cfbe,
-            roughness: 0.6,
-            metalness: 0.2
-        });
-        const border = new THREE.Mesh(borderGeometry, borderMaterial);
-        border.position.y = -0.075;
-        border.receiveShadow = true;
-        this.tableGroup.add(border);
-
+        // Solid mahogany table cushion rim
         this.createTableEdge(tableWidth, tableDepth);
         this.createPhysicsWalls();
         this.scene.add(this.tableGroup);
     }
 
-    /** Low-LOD walls so dice bounce against the same bounds as the physics world */
     createPhysicsWalls() {
         const material = new THREE.MeshStandardMaterial({
-            color: 0xcfc9bf,
-            roughness: 0.8,
+            color: 0x422616,
+            roughness: 0.6,
+            metalness: 0.1,
             transparent: true,
-            opacity: 0.25
+            opacity: 0.35
         });
         const defs = [
-            { w: 13.3, d: 0.15, x: 0, z: 5.15 },
-            { w: 13.3, d: 0.15, x: 0, z: -5.15 },
-            { w: 0.15, d: 10, x: 6.575, z: 0 },
-            { w: 0.15, d: 10, x: -6.575, z: 0 }
+            { w: 13.5, d: 0.18, x: 0, z: 5.2 },
+            { w: 13.5, d: 0.18, x: 0, z: -5.2 },
+            { w: 0.18, d: 10.6, x: 6.6, z: 0 },
+            { w: 0.18, d: 10.6, x: -6.6, z: 0 }
         ];
         defs.forEach(def => {
-            const geo = new THREE.BoxGeometry(def.w, 0.25, def.d);
+            const geo = new THREE.BoxGeometry(def.w, 0.35, def.d);
             const mesh = new THREE.Mesh(geo, material);
-            mesh.position.set(def.x, 0.125, def.z);
+            mesh.position.set(def.x, 0.175, def.z);
             mesh.userData.physicsWall = true;
             this.tableGroup.add(mesh);
             this.wallMeshes.push(mesh);
@@ -229,12 +249,12 @@ class SceneManager {
     }
 
     createTableEdge(width, depth) {
-        const edgeHeight = 0.2;
-        const edgeThickness = 0.15;
+        const edgeHeight = 0.28;
+        const edgeThickness = 0.25;
         const edgeMaterial = new THREE.MeshStandardMaterial({
-            color: 0xd8cfbe,
-            roughness: 0.5,
-            metalness: 0.3
+            color: 0x3d1f10,
+            roughness: 0.45,
+            metalness: 0.15
         });
 
         const edges = [
@@ -247,26 +267,21 @@ class SceneManager {
         edges.forEach(({ w, d, x, z }) => {
             const geo = new THREE.BoxGeometry(w, edgeHeight, d);
             const mesh = new THREE.Mesh(geo, edgeMaterial);
-            mesh.position.set(x, edgeHeight / 2, z);
+            mesh.position.set(x, edgeHeight / 2 - 0.05, z);
             mesh.castShadow = true;
             mesh.receiveShadow = true;
-            if (this.tableGroup) {
-                this.tableGroup.add(mesh);
-            } else {
-                this.scene.add(mesh);
-            }
+            this.tableGroup.add(mesh);
         });
     }
 
     setupResizeHandler() {
         const handleResize = () => {
             const container = this.canvas.parentElement;
-            if (!container) return;
+            if (!container || !this.camera || !this.renderer) return;
 
-            const width = container.clientWidth;
-            const height = container.clientHeight;
+            const width = container.clientWidth || 800;
+            const height = container.clientHeight || 500;
 
-            this.camera.aspect = width / height;
             this.applyCameraFraming();
             this.renderer.setSize(width, height, false);
         };
@@ -275,7 +290,6 @@ class SceneManager {
         handleResize();
     }
 
-    /** Track real render FPS and progressively drop pixel ratio / shadows if it tanks */
     monitorPerformance() {
         const now = performance.now();
         this.fps.frames++;
@@ -285,7 +299,7 @@ class SceneManager {
             this.fps.frames = 0;
             this.fps.lastSample = now;
 
-            if (fps < 26 && !this.fps.autoScaled) {
+            if (fps < 24 && !this.fps.autoScaled) {
                 this.fps.autoScaled = true;
                 this.qualityScale = 0.75;
                 if (this.renderer) {
@@ -299,7 +313,7 @@ class SceneManager {
     animate() {
         this.animationId = requestAnimationFrame(() => this.animate());
         if (this.renderer && this.scene && this.camera) {
-            const dt = this.clock.getDelta();
+            const dt = Math.min(this.clock.getDelta(), 0.05);
             this.updateCameraRig(dt);
             this.monitorPerformance();
             this.renderer.render(this.scene, this.camera);
