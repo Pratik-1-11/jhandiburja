@@ -279,12 +279,39 @@ function init3DGame() {
 
         is3DReady = true;
 
+        // Wire camera toggle button
+        var camBtn = document.getElementById('cam-toggle-btn');
+        if (camBtn) {
+            camBtn.addEventListener('click', function() {
+                if (sceneManager) {
+                    sceneManager.toggleCameraMode();
+                    updateCamToggleButton();
+                }
+            });
+            updateCamToggleButton();
+        }
+
         if (elements.diceLoading) {
             elements.diceLoading.classList.add('hidden');
         }
 
         addLogMessage('3D dice loaded! Place your bets and roll!');
     });
+}
+
+function updateCamToggleButton() {
+    var btn = document.getElementById('cam-toggle-btn');
+    if (!btn || !sceneManager) return;
+    var isTop = sceneManager.getCameraMode() === 'top';
+    var icon = btn.querySelector('i');
+    var label = document.getElementById('cam-toggle-label');
+    if (icon) {
+        icon.className = isTop ? 'fas fa-cube' : 'fas fa-video';
+    }
+    if (label) {
+        label.textContent = isTop ? '3D VIEW' : 'TOP VIEW';
+    }
+    btn.setAttribute('title', isTop ? 'Switch to 3D Perspective View' : 'Switch to Top-Down View');
 }
 
 // Initialize the game
@@ -558,6 +585,12 @@ async function rollDice() {
         window.soundManager.unlock();
     }
 
+    // Reset camera to 3D perspective during shake
+    if (sceneManager) {
+        sceneManager.setCameraMode('perspective');
+        updateCamToggleButton();
+    }
+
     addLogMessage('Shaking dice in the cup...');
 
     // Get mesh array from diceFactory
@@ -566,13 +599,15 @@ async function rollDice() {
 
     try {
         // Full roll: cup covers → shake → lift → dice settle.
-        // animateFullRoll returns the ACTUAL settled results when physics
-        // ran (pre-drawn values are only a fallback), so the payout always
-        // matches the faces the user sees.
+        // Option B: Automatically swoop camera up to top view on reveal!
         var settledResults = await diceAnimation.animateFullRoll(meshes, faceOrder, gameState.diceResults, diceCup, function onReveal() {
             addLogMessage('Revealing dice...');
-            if (sceneManager && sceneManager.addCameraShake) {
-                sceneManager.addCameraShake(0.15);
+            if (sceneManager) {
+                sceneManager.setCameraMode('top');
+                updateCamToggleButton();
+                if (sceneManager.addCameraShake) {
+                    sceneManager.addCameraShake(0.12);
+                }
             }
         });
         if (Array.isArray(settledResults) && settledResults.length === 6) {
@@ -615,6 +650,11 @@ function finishRoll() {
 function prepareNextRound() {
     readyTimer = null;
     if (gameState.isRolling) return;
+
+    if (sceneManager) {
+        sceneManager.setCameraMode('perspective');
+        updateCamToggleButton();
+    }
 
     if (diceAnimation && diceAnimation.physics) {
         var physics = diceAnimation.physics;

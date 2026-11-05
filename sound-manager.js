@@ -57,7 +57,7 @@ class SoundManager {
         if (this.ctx.state === 'suspended') {
             this.ctx.resume().then(() => {
                 this.unlocked = true;
-            }).catch(() => {});
+            }).catch(() => { });
         } else {
             this.unlocked = true;
         }
@@ -301,7 +301,7 @@ class SoundManager {
 
         const ctx = this.ctx;
         const now = ctx.currentTime;
-        const chords = isJackpot 
+        const chords = isJackpot
             ? [523.25, 659.25, 783.99, 1046.50, 1318.51] // C5, E5, G5, C6, E6
             : [523.25, 659.25, 783.99];                 // C5, E5, G5
 

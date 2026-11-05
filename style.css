@@ -269,6 +269,44 @@ body {
   color: var(--primary);
 }
 
+.dice-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cam-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(212, 175, 55, 0.12);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 8px;
+  color: var(--primary);
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.cam-toggle-btn:hover {
+  background: rgba(212, 175, 55, 0.22);
+  border-color: var(--primary);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 10px rgba(212, 175, 55, 0.25);
+}
+
+.cam-toggle-btn:active {
+  transform: scale(0.95);
+}
+
+.cam-toggle-btn i {
+  font-size: 0.75rem;
+}
+
 .bet-total-display {
   display: flex;
   align-items: center;

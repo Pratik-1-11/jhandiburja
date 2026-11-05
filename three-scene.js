@@ -1,6 +1,7 @@
 /**
  * Three.js Scene Manager for Jhandi Burja 3D Dice
- * Handles 3D rendering, camera rig, high-visibility lighting, shadows, and render loop
+ * Handles 3D rendering, camera rig with dynamic perspective/top-view modes,
+ * high-visibility lighting, shadows, and render loop
  */
 
 class SceneManager {
@@ -23,8 +24,8 @@ class SceneManager {
 
     init() {
         this.scene = new THREE.Scene();
-        // Rich deep casino blue background with depth
-        this.scene.background = new THREE.Color(0x121726);
+        // Deep, warm dark studio background — neutral, not distracting
+        this.scene.background = new THREE.Color(0x1A1210);
 
         this.setupCamera();
         this.setupRenderer();
@@ -39,16 +40,20 @@ class SceneManager {
     setupCamera() {
         this.cameraRig = {
             target: new THREE.Vector3(0, 0, 0),
-            offset: new THREE.Vector3(0, 12.0, 7.2),
-            current: new THREE.Vector3(0, 12.0, 7.2),
-            fov: 48
+            offset: new THREE.Vector3(0, 11.8, 6.8),
+            current: new THREE.Vector3(0, 11.8, 6.8),
+            fov: 48,
+            mode: 'perspective' // 'perspective' | 'top'
         };
         this.camera = new THREE.PerspectiveCamera(this.cameraRig.fov, 16 / 10, 0.1, 100);
-        this.applyCameraFraming();
+        this.applyCameraFraming(true);
     }
 
-    /** Frame the table according to container width and aspect ratio */
-    applyCameraFraming() {
+    /**
+     * Frame the camera according to container width, aspect ratio, and view mode
+     * @param {boolean} instant - whether to immediately set current to offset without lerp
+     */
+    applyCameraFraming(instant = false) {
         const container = this.canvas.parentElement;
         if (!container || !this.cameraRig || !this.camera) return;
 
@@ -58,32 +63,72 @@ class SceneManager {
 
         this.camera.aspect = aspect;
 
-        if (aspect < 1.15) {
-            // Mobile portrait: pull back and raise angle for complete visibility
-            this.cameraRig.offset.set(0, 15.0, 9.0);
-            this.cameraRig.fov = 54;
-        } else if (aspect < 1.45) {
-            // Tablet / intermediate
-            this.cameraRig.offset.set(0, 13.2, 7.8);
-            this.cameraRig.fov = 50;
+        const isTop = this.cameraRig.mode === 'top';
+
+        if (isTop) {
+            // Birds-eye top-down inspection angle straight onto settled dice
+            if (aspect < 1.15) {
+                this.cameraRig.offset.set(0, 15.5, 0.5);
+                this.cameraRig.fov = 52;
+            } else if (aspect < 1.45) {
+                this.cameraRig.offset.set(0, 14.0, 0.5);
+                this.cameraRig.fov = 48;
+            } else {
+                this.cameraRig.offset.set(0, 12.8, 0.5);
+                this.cameraRig.fov = 45;
+            }
         } else {
-            // Desktop landscape
-            this.cameraRig.offset.set(0, 11.8, 6.8);
-            this.cameraRig.fov = 48;
+            // Dynamic 3D perspective angle
+            if (aspect < 1.15) {
+                this.cameraRig.offset.set(0, 15.0, 9.0);
+                this.cameraRig.fov = 54;
+            } else if (aspect < 1.45) {
+                this.cameraRig.offset.set(0, 13.2, 7.8);
+                this.cameraRig.fov = 50;
+            } else {
+                this.cameraRig.offset.set(0, 11.8, 6.8);
+                this.cameraRig.fov = 48;
+            }
         }
 
         this.camera.fov = this.cameraRig.fov;
-        this.cameraRig.current.copy(this.cameraRig.offset);
-        this.camera.position.copy(this.cameraRig.current);
-        this.camera.lookAt(this.cameraRig.target);
         this.camera.updateProjectionMatrix();
-        this.cameraShakeActive = 0;
+
+        if (instant) {
+            this.cameraRig.current.copy(this.cameraRig.offset);
+            this.camera.position.copy(this.cameraRig.current);
+            this.camera.lookAt(this.cameraRig.target);
+            this.cameraShakeActive = 0;
+        }
     }
 
-    /** Smoothly chase the rig target with delta-time lerp */
+    /**
+     * Switch between 'perspective' and 'top' camera modes with smooth transition
+     */
+    setCameraMode(mode) {
+        if (!this.cameraRig) return;
+        if (mode !== 'perspective' && mode !== 'top') mode = 'perspective';
+        if (this.cameraRig.mode === mode) return;
+
+        this.cameraRig.mode = mode;
+        this.applyCameraFraming(false);
+    }
+
+    getCameraMode() {
+        return this.cameraRig ? this.cameraRig.mode : 'perspective';
+    }
+
+    toggleCameraMode() {
+        const next = this.getCameraMode() === 'top' ? 'perspective' : 'top';
+        this.setCameraMode(next);
+        return next;
+    }
+
+    /** Smoothly chase the rig target with cinematic delta-time lerp */
     updateCameraRig(dt) {
         if (!this.cameraRig || !this.camera) return;
-        const lerpFactor = Math.min(1, dt * 6);
+        // Smooth swoop interpolation (ease towards target offset)
+        const lerpFactor = Math.min(1, dt * 3.8);
         this.cameraRig.current.lerp(this.cameraRig.offset, lerpFactor);
 
         // Decaying impact shake
@@ -122,39 +167,45 @@ class SceneManager {
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.renderer.outputEncoding = THREE.sRGBEncoding;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        // High, vibrant exposure for bright, crystal-clear visibility
-        this.renderer.toneMappingExposure = 1.45;
+        // Calibrated exposure — fabric & wood look natural, gold shines without blowing out
+        this.renderer.toneMappingExposure = 1.10;
     }
 
     setupLighting() {
-        // Bright, clean ambient light so dice faces and cup interior are fully visible
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+        // Soft, warm studio ambient — no harsh underlit faces
+        const ambientLight = new THREE.AmbientLight(0xfff5E8, 0.55);
         this.scene.add(ambientLight);
 
-        // Warm brilliant directional sunlight for crisp highlights and contact shadows
-        const mainLight = new THREE.DirectionalLight(0xfffaee, 1.8);
-        mainLight.position.set(6, 14, 6);
+        // Primary warm studio key light — angled to cast realistic cup shadows onto board
+        const mainLight = new THREE.DirectionalLight(0xFFF4E0, 1.45);
+        mainLight.position.set(5, 13, 7);
         mainLight.castShadow = true;
-        mainLight.shadow.mapSize.width = 2048;
+        mainLight.shadow.mapSize.width  = 2048;
         mainLight.shadow.mapSize.height = 2048;
-        mainLight.shadow.camera.near = 0.5;
-        mainLight.shadow.camera.far = 40;
-        mainLight.shadow.camera.left = -9;
-        mainLight.shadow.camera.right = 9;
-        mainLight.shadow.camera.top = 9;
+        mainLight.shadow.camera.near   = 0.5;
+        mainLight.shadow.camera.far    = 42;
+        mainLight.shadow.camera.left   = -9;
+        mainLight.shadow.camera.right  =  9;
+        mainLight.shadow.camera.top    =  9;
         mainLight.shadow.camera.bottom = -9;
-        mainLight.shadow.bias = -0.00015;
+        mainLight.shadow.bias = -0.0003;
+        mainLight.shadow.radius = 2.5;         // soften shadow edges
         this.scene.add(mainLight);
 
-        // Soft sky-blue fill light to soften dark shadows
-        const fillLight = new THREE.DirectionalLight(0xb2ccf2, 0.65);
-        fillLight.position.set(-6, 10, -5);
+        // Cool sky fill — counters the warm key, lifts shadow detail on crimson fabric
+        const fillLight = new THREE.DirectionalLight(0xC8D8F8, 0.38);
+        fillLight.position.set(-6, 9, -5);
         this.scene.add(fillLight);
 
-        // Brilliant overhead warm point light centered over the dice area
-        const topLight = new THREE.PointLight(0xfff2dc, 0.95, 25);
-        topLight.position.set(0, 8.5, 0);
+        // Warm overhead bowl light centered on dice area — brings out gold ring reflections
+        const topLight = new THREE.PointLight(0xFFE5B0, 0.75, 22);
+        topLight.position.set(0, 7.5, 0);
         this.scene.add(topLight);
+
+        // Subtle rear rim light to separate the dark cup from the dark background
+        const rimLight = new THREE.DirectionalLight(0xFFDDCC, 0.28);
+        rimLight.position.set(0, 5, -9);
+        this.scene.add(rimLight);
     }
 
     createTable() {
@@ -162,43 +213,50 @@ class SceneManager {
         const tableWidth = 13.5;
         const tableDepth = 11.0;
 
-        // Rich, vibrant casino emerald felt texture
+        // Deep emerald green felt — same fine weave as the board center
         const canvas = document.createElement('canvas');
         canvas.width = 512;
         canvas.height = 512;
         const ctx = canvas.getContext('2d');
 
-        // Bright emerald green radial gradient
-        const gradient = ctx.createRadialGradient(256, 256, 15, 256, 256, 360);
-        gradient.addColorStop(0, '#2e9445');
-        gradient.addColorStop(0.5, '#217b36');
-        gradient.addColorStop(1, '#155724');
+        // Radial vignette: brighter center where dice land, darker edges
+        const gradient = ctx.createRadialGradient(256, 256, 20, 256, 256, 310);
+        gradient.addColorStop(0.0, '#0A6B44');
+        gradient.addColorStop(0.5, '#075B3B');
+        gradient.addColorStop(1.0, '#063D27');
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, 512, 512);
 
-        // Micro weave texture
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
-        ctx.lineWidth = 1;
-        for (let i = 0; i < 512; i += 3) {
+        // Fine felt weave — horizontal
+        for (let y = 0; y < 512; y += 2) {
+            ctx.strokeStyle = y % 4 === 0
+                ? 'rgba(0, 30, 10, 0.12)'
+                : 'rgba(255, 255, 255, 0.04)';
+            ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.moveTo(0, i);
-            ctx.lineTo(512, i);
+            ctx.moveTo(0, y);
+            ctx.lineTo(512, y);
             ctx.stroke();
         }
-        for (let j = 0; j < 512; j += 3) {
+        // Fine felt weave — vertical
+        for (let x = 0; x < 512; x += 2) {
+            ctx.strokeStyle = x % 4 === 0
+                ? 'rgba(0, 30, 10, 0.08)'
+                : 'rgba(255, 255, 255, 0.03)';
+            ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.moveTo(j, 0);
-            ctx.lineTo(j, 512);
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, 512);
             ctx.stroke();
         }
 
-        // Gleaming gold border inlays
-        ctx.strokeStyle = 'rgba(255, 215, 0, 0.45)';
-        ctx.lineWidth = 3.5;
-        ctx.strokeRect(26, 26, 460, 460);
-        ctx.strokeStyle = 'rgba(255, 215, 0, 0.22)';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(16, 16, 480, 480);
+        // Gold border inlay lines on felt
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.40)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(22, 22, 468, 468);
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.18)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(14, 14, 484, 484);
 
         const tableTexture = new THREE.CanvasTexture(canvas);
         tableTexture.wrapS = THREE.RepeatWrapping;
@@ -209,8 +267,8 @@ class SceneManager {
         const tableGeometry = new THREE.PlaneGeometry(tableWidth, tableDepth);
         const tableMaterial = new THREE.MeshStandardMaterial({
             map: tableTexture,
-            roughness: 0.75,
-            metalness: 0.04
+            roughness: 0.88,       // felt — very diffuse, velvet-like
+            metalness: 0.0
         });
 
         this.tableMesh = new THREE.Mesh(tableGeometry, tableMaterial);
@@ -249,26 +307,28 @@ class SceneManager {
     }
 
     createTableEdge(width, depth) {
-        const edgeHeight = 0.28;
-        const edgeThickness = 0.25;
+        const edgeHeight    = 0.30;
+        const edgeThickness = 0.28;
+
+        // Warm polished walnut — slightly glossy varnished finish
         const edgeMaterial = new THREE.MeshStandardMaterial({
-            color: 0x4a2512,
-            roughness: 0.4,
-            metalness: 0.15
+            color: 0x9B5429,       // walnut/teak
+            roughness: 0.28,       // varnished
+            metalness: 0.08
         });
 
         const edges = [
-            { w: width + edgeThickness * 2, d: edgeThickness, x: 0, z: depth / 2 + edgeThickness / 2 },
-            { w: width + edgeThickness * 2, d: edgeThickness, x: 0, z: -(depth / 2 + edgeThickness / 2) },
-            { w: edgeThickness, d: depth, x: width / 2 + edgeThickness / 2, z: 0 },
-            { w: edgeThickness, d: depth, x: -(width / 2 + edgeThickness / 2), z: 0 }
+            { w: width + edgeThickness * 2, d: edgeThickness, x: 0,                       z:  depth / 2 + edgeThickness / 2 },
+            { w: width + edgeThickness * 2, d: edgeThickness, x: 0,                       z: -(depth / 2 + edgeThickness / 2) },
+            { w: edgeThickness,             d: depth,          x:  width / 2 + edgeThickness / 2, z: 0 },
+            { w: edgeThickness,             d: depth,          x: -(width / 2 + edgeThickness / 2), z: 0 }
         ];
 
         edges.forEach(({ w, d, x, z }) => {
-            const geo = new THREE.BoxGeometry(w, edgeHeight, d);
+            const geo  = new THREE.BoxGeometry(w, edgeHeight, d);
             const mesh = new THREE.Mesh(geo, edgeMaterial);
-            mesh.position.set(x, edgeHeight / 2 - 0.05, z);
-            mesh.castShadow = true;
+            mesh.position.set(x, edgeHeight / 2 - 0.06, z);
+            mesh.castShadow    = true;
             mesh.receiveShadow = true;
             this.tableGroup.add(mesh);
         });
@@ -282,7 +342,7 @@ class SceneManager {
             const width = container.clientWidth || 800;
             const height = container.clientHeight || 500;
 
-            this.applyCameraFraming();
+            this.applyCameraFraming(false);
             this.renderer.setSize(width, height, false);
         };
 
